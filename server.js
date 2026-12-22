@@ -34,7 +34,7 @@ app.post("/create-checkout-session", async (req, res) => {
     }
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const ids = req.body && req.body.items;
-    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 20) {
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 160) {
       return res.status(400).json({ error: "Your bag is empty or contains too many items." });
     }
 
@@ -60,13 +60,35 @@ app.post("/create-checkout-session", async (req, res) => {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items,
-      success_url: baseUrl + "/?checkout=success",
+      success_url: baseUrl + "/?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: baseUrl + "/?checkout=cancelled"
     });
     return res.json({ url: session.url });
   } catch (error) {
     console.error("Stripe Checkout error:", error.message);
     return res.status(500).json({ error: "Unable to start secure checkout. Please try again." });
+  }
+});
+
+
+app.get("/verify-session", async (req, res) => {
+  try {
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return res.status(503).json({ error: "Checkout is not configured." });
+    }
+    const sessionId = String(req.query.session_id || "");
+    if (!sessionId.startsWith("cs_") || sessionId.length > 255) {
+      return res.status(400).json({ error: "A valid checkout session is required." });
+    }
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    return res.json({
+      payment_status: session.payment_status,
+      status: session.status
+    });
+  } catch (error) {
+    console.error("Stripe session verification error:", error.message);
+    return res.status(400).json({ error: "Unable to verify this payment. Please contact the store before placing another order." });
   }
 });
 
