@@ -59,6 +59,7 @@ app.post("/create-checkout-session", async (req, res) => {
     const baseUrl = process.env.STORE_URL || "https://illaresellez.onrender.com";
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      payment_method_types: ["card"],
       line_items,
       success_url: baseUrl + "/?checkout=success",
       cancel_url: baseUrl + "/?checkout=cancelled"
