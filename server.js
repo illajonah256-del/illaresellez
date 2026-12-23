@@ -193,7 +193,7 @@ app.post('/api/customer/logout', requireCustomer, (req, res) => {
 });
 
 app.get('/api/customer/orders', requireCustomer, async (req, res) => {
-  const result = await pool.query('SELECT id,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
+  const result = await pool.query('SELECT id,product_type,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
   res.json({ orders: result.rows });
 });
 
