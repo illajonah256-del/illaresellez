@@ -177,7 +177,6 @@ app.get('/api/customer/me', requireCustomer, async (req, res) => {
   if (!result.rowCount) return res.status(401).json({ error: 'Customer account not found.' });
   res.json({ customer: result.rows[0] });
 });
-
 app.post('/api/customer/logout', requireCustomer, (req, res) => {
   req.session.destroy(() => res.json({ message: 'Signed out.' }));
 });
@@ -233,6 +232,26 @@ app.post('/api/admin/login', authLimiter, async (req, res) => {
   } catch (err) {
     console.error('Admin login failed:', err.message);
     res.status(500).json({ error: 'Could not sign in.' });
+  }
+});
+
+app.post('/api/admin/change-password', authLimiter, requireAdmin, async (req, res) => {
+  try {
+    const currentPassword = String(req.body.currentPassword || '');
+    const newPassword = String(req.body.newPassword || '');
+    if (newPassword.length < 12 || newPassword.length > 128) {
+      return res.status(400).json({ error: 'Use a new password between 12 and 128 characters.' });
+    }
+    const result = await pool.query('SELECT password_hash FROM admins WHERE email=$1', [adminEmail]);
+    if (!result.rowCount || !(await bcrypt.compare(currentPassword, result.rows[0].password_hash))) {
+      return res.status(401).json({ error: 'Your current password is incorrect.' });
+    }
+    const hash = await bcrypt.hash(newPassword, 12);
+    await pool.query('UPDATE admins SET password_hash=$1 WHERE email=$2', [hash, adminEmail]);
+    res.json({ message: 'Management password updated successfully.' });
+  } catch (err) {
+    console.error('Admin password change failed:', err.message);
+    res.status(500).json({ error: 'Could not update the management password.' });
   }
 });
 
