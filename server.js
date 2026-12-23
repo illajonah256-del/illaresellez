@@ -64,6 +64,10 @@ async function initDb() {
       password_hash TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS admin_password_reset_tokens (
+      token_hash TEXT PRIMARY KEY,
+      consumed_at TIMESTAMPTZ
+    );
     CREATE TABLE IF NOT EXISTS orders (
       id BIGSERIAL PRIMARY KEY,
       customer_name TEXT NOT NULL,
@@ -84,6 +88,10 @@ async function initDb() {
     CREATE INDEX IF NOT EXISTS orders_customer_id_idx ON orders(customer_id);
     CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
   `);
+  if (process.env.ADMIN_PASSWORD_RESET_TOKEN) {
+    const resetHash = crypto.createHash('sha256').update(process.env.ADMIN_PASSWORD_RESET_TOKEN).digest('hex');
+    await pool.query('INSERT INTO admin_password_reset_tokens (token_hash) VALUES ($1) ON CONFLICT (token_hash) DO NOTHING', [resetHash]);
+  }
 }
 
 function requireAdmin(req, res, next) {
