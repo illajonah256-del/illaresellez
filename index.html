@@ -7,7 +7,44 @@ section{padding:55px 7%}.section-title{text-align:center;font:34px Georgia,serif
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px}.product{background:white;border:1px solid #eee4d7;padding-bottom:18px;display:flex;flex-direction:column}.product img{width:100%;height:250px;object-fit:cover;background:#eee}.product h3{margin:15px 15px 5px;font:20px Georgia,serif}.price{margin:4px 15px;color:var(--gold);font-weight:bold;font-size:19px}.supplier{margin:0 15px 12px;color:#82786e;font-size:12px}.details{margin:0 15px 14px;color:#665d54;font-size:13px;line-height:1.55;flex:1}.actions{display:flex;gap:8px;margin:0 15px}.actions a,.actions button{flex:1;text-align:center;text-decoration:none;border:0;padding:11px 8px;font-size:12px;cursor:pointer}.add{background:#211b18;color:#fff}.source{background:#eee5d9;color:#32271f}
 .shop-tools{max-width:760px;margin:0 auto 24px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.shop-tools input,.shop-tools select{width:100%;padding:13px 14px;border:1px solid #ded2c2;background:#fff;color:var(--ink);font:14px Arial,sans-serif;border-radius:2px}.product{transition:transform .18s ease,box-shadow .18s ease}.product:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(45,32,20,.09)}.product img{display:block}.qty-control{display:inline-flex;align-items:center;gap:8px;margin-left:8px}.qty-control button,.remove-btn{border:1px solid #d8cbbb;background:#fff;padding:4px 9px;cursor:pointer;color:var(--ink)}.cartline{align-items:center}.cartline span:last-child{white-space:nowrap}.lookbook{margin:22px 0 8px;padding:18px;background:#faf6ef;border:1px solid #e9dfd1}.lookbook h4{font:22px Georgia,serif;margin:0 0 5px}.lookbook p{font-size:13px;color:var(--muted);margin:0 0 12px}.look-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #e8dfd4}.look-item strong{font:16px Georgia,serif}.look-item small{display:block;color:var(--gold);margin-top:4px}.look-item button{background:#211b18;color:white;border:0;padding:9px 12px;cursor:pointer}.empty-results{text-align:center;color:var(--muted);padding:30px;background:#fff;border:1px solid #eee4d7}.cart{max-width:760px;margin:25px auto;background:white;padding:24px;border:1px solid #e9dfd1}.cart h3{font:25px Georgia,serif}.cartline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee}.checkout{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:15px;flex-wrap:wrap}.paybtn{background:#ffc439;color:#14233a;border:0;border-radius:5px;font-weight:bold;padding:14px 24px;cursor:pointer}.wallet-options{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:15px}.wallet-option{display:inline-flex;align-items:center;justify-content:center;min-width:94px;padding:9px 13px;border:1px solid #e2d8ca;border-radius:5px;background:#fffaf4;color:#211b18;font-size:13px;font-weight:700;letter-spacing:.1px}.wallet-caption{width:100%;text-align:center;color:#766e66;font-size:11px;margin:1px 0 0}.note{background:#fff3d9;border:1px solid #e8c77f;padding:13px 15px;margin:18px 0;color:#60481d;font-size:13px;line-height:1.5}footer{text-align:center;padding:35px;background:#211b18;color:#e9dfd1}footer a{color:#e5c99c}#status{margin-top:14px;color:#42633b;font-weight:bold}
 @media(max-width:600px){.shop-tools{grid-template-columns:1fr}header{padding:15px 5%}nav a{margin-left:9px;font-size:12px}.hero{padding:55px 7%;min-height:360px}.hero h1{font-size:39px}section{padding:42px 5%}}
-</style></head><body>
+</style><style>
+/* ILLARSELLEZ visual refresh */
+:root{--ink:#211b18;--gold:#b58a4b;--cream:#f7f2e9;--muted:#766e66;--line:#e8dfd3;--paper:#fffdf9}
+body{font-family:Georgia,'Times New Roman',serif;letter-spacing:.01em}
+body:before{content:"";display:block;height:3px;background:linear-gradient(90deg,#8c6239,#d8bd8b,#8c6239)}
+header{box-shadow:0 4px 22px rgba(39,27,17,.05);backdrop-filter:blur(12px);background:rgba(255,250,242,.96)}
+.logo{font-size:clamp(21px,3vw,29px);font-weight:600;letter-spacing:3px}
+nav a{font-family:Arial,sans-serif;text-transform:uppercase;letter-spacing:1px;font-size:11px;font-weight:700;padding:10px 0;position:relative}
+nav a:after{content:"";position:absolute;left:0;right:100%;bottom:3px;height:1px;background:var(--gold);transition:right .2s}
+nav a:hover:after{right:0}
+.hero{min-height:500px;padding-top:90px;padding-bottom:90px;background-position:center 48%;position:relative}
+.hero h1{font-size:clamp(42px,6vw,68px);line-height:1.04;letter-spacing:-1.5px}
+.hero p{font-family:Arial,sans-serif;font-size:15px;max-width:430px}
+.cta{font-family:Arial,sans-serif;text-transform:uppercase;letter-spacing:1.3px;font-size:11px;font-weight:700;padding:16px 25px;border:1px solid rgba(255,255,255,.25);transition:background .2s,transform .2s}
+.cta:hover{background:#9d743d;transform:translateY(-2px)}
+section{padding-top:72px;padding-bottom:72px}
+.section-title{font-size:clamp(30px,4vw,42px);letter-spacing:-.7px}
+.sub,.supplier-note{font-family:Arial,sans-serif}
+.shop-tools input,.shop-tools select{font-family:Arial,sans-serif;border-radius:0;min-height:48px}
+.product{border:1px solid var(--line);background:var(--paper);overflow:hidden}
+.product img{height:280px;transition:transform .45s ease}
+.product:hover img{transform:scale(1.035)}
+.product h3{font-size:21px;min-height:48px}
+.price{font-family:Arial,sans-serif;font-size:18px}
+.supplier,.details,.actions{font-family:Arial,sans-serif}
+.actions a,.actions button{min-height:42px;font-weight:700;letter-spacing:.2px}
+.add{background:#211b18;transition:background .2s}
+.add:hover{background:#8c6239}
+.cart{box-shadow:0 12px 35px rgba(45,32,20,.05)}
+.paybtn{font-family:Arial,sans-serif;min-height:48px;transition:filter .2s,transform .2s}
+.paybtn:hover{filter:brightness(.96);transform:translateY(-1px)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b58a4b;outline-offset:3px}
+footer{font-family:Arial,sans-serif;line-height:2}
+@media(max-width:600px){.hero{min-height:410px;background-position:58% center}.hero h1{font-size:42px}.product img{height:245px}section{padding-top:52px;padding-bottom:52px}header{gap:10px}.logo{letter-spacing:1.5px}nav a{font-size:10px;letter-spacing:.5px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+</style>
+<style>.announcement{background:#211b18;color:#e9dfd1;text-align:center;padding:9px 12px;font:10px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase}.announcement span{color:#d8bd8b;padding:0 8px}@media(max-width:480px){.announcement{font-size:9px;letter-spacing:.8px}}</style></head><body>
+<div class="announcement">A curated collection of rings &amp; bracelets <span aria-hidden="true">✦</span> Discover your signature shine</div>
 <header><div class="logo">ILLARSELLEZ</div><nav><a href="#shop">Shop</a><a href="#story">Our Story</a><a href="#checkout">Bag (<span id="count">0</span>)</a></nav></header>
 <div class="hero"><div><div class="eyebrow">A little brilliance, every day</div><h1>Jewelry that speaks your style.</h1><p>Discover statement rings and bracelets selected to bring a little extra shine to every moment.</p><a class="cta" href="#shop">Explore the collection</a></div></div>
 <section id="shop"><h2 class="section-title">The Collection</h2><p class="sub">Moicify-sourced rings and bracelets</p><p class="supplier-note">Supplier product names, base prices, variant details and product images are taken from Moicify listings. Retail prices use your requested 10× markup. Supplier prices, stock and options can change, so verify before accepting orders.</p><div class="shop-tools"><input id="product-search" type="search" placeholder="Search rings and bracelets…" aria-label="Search products"><select id="category-filter" aria-label="Filter products by category"><option value="all">All jewelry</option><option value="ring">Rings</option><option value="bracelet">Bracelets</option></select></div><div class="grid" id="products"></div></section>
