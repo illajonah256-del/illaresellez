@@ -73,6 +73,7 @@ async function initDb() {
       customer_name TEXT NOT NULL,
       customer_email TEXT NOT NULL,
       customer_phone TEXT NOT NULL,
+      product_type TEXT NOT NULL DEFAULT 'solid' CHECK (product_type IN ('solid','hollow')),
       quantity INTEGER NOT NULL CHECK (quantity > 0),
       estimated_total NUMERIC(12,2) NOT NULL,
       fulfilment TEXT NOT NULL CHECK (fulfilment IN ('Cash on delivery','Cash at agreed collection')),
@@ -85,6 +86,7 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT REFERENCES customers(id) ON DELETE SET NULL;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_type TEXT NOT NULL DEFAULT 'solid' CHECK (product_type IN ('solid','hollow'));
     CREATE INDEX IF NOT EXISTS orders_customer_id_idx ON orders(customer_id);
     CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
   `);
@@ -115,18 +117,19 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     const email = String(req.body.email || '').trim().slice(0, 254);
     const phone = String(req.body.phone || '').trim().slice(0, 50);
     const quantity = Number(req.body.quantity);
+    const productType = String(req.body.productType || 'solid').toLowerCase();
     const fulfilment = String(req.body.fulfilment || '');
     const address = String(req.body.address || '').trim().slice(0, 500);
     const notes = String(req.body.notes || '').trim().slice(0, 2000);
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || !['Cash on delivery','Cash at agreed collection'].includes(fulfilment)) {
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || !['solid','hollow'].includes(productType) || !['Cash on delivery','Cash at agreed collection'].includes(fulfilment)) {
       return res.status(400).json({ error: 'Please check your name, email, phone, quantity and cash fulfilment option.' });
     }
     const total = (quantity * 1.5).toFixed(2);
     const result = await pool.query(
-      `INSERT INTO orders (customer_id, customer_name, customer_email, customer_phone, quantity, estimated_total, fulfilment, address, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-       RETURNING id, quantity, estimated_total, status, created_at`,
-      [req.session.customerId || null,name,email,phone,quantity,total,fulfilment,address,notes]
+      `INSERT INTO orders (customer_id, customer_name, customer_email, customer_phone, product_type, quantity, estimated_total, fulfilment, address, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       RETURNING id, product_type, quantity, estimated_total, status, created_at`,
+      [req.session.customerId || null,name,email,phone,productType,quantity,total,fulfilment,address,notes]
     );
     res.status(201).json({ message: 'Order request saved. JJME must confirm it with you.', order: result.rows[0] });
   } catch (err) {
