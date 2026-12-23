@@ -1,6 +1,38 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Customer Login | JJME</title><link rel="preconnect" href="https://jjme-api-yfvr.onrender.com" crossorigin><style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#202722;font-family:Arial,sans-serif}.top{background:#17251f;color:#fff;text-align:center;padding:11px;font-size:12px}.nav{background:white;padding:18px 6%;border-bottom:1px solid #ddd}.brand{font:700 27px Georgia,serif;letter-spacing:4px;color:#263b31;text-decoration:none}.card{max-width:470px;margin:50px auto;background:white;border:1px solid #e2e1d9;padding:32px}.card h1{text-align:center;font:34px Georgia,serif;margin:0 0 10px}.intro{text-align:center;color:#68736c;font-size:13px;line-height:1.7;margin-bottom:24px}.field{margin:16px 0}.field label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}.field input{width:100%;padding:14px;border:1px solid #cfd4ce;font-size:14px}.btn{width:100%;border:0;background:#263b31;color:white;padding:15px;font-weight:bold;cursor:pointer}.notice{background:#f3f1e9;padding:14px;margin-top:18px;font-size:13px;line-height:1.7;color:#566158}.links{text-align:center;font-size:13px;line-height:2.2;margin-top:18px}.links a{color:#385c46}.foot{text-align:center;background:#17251f;color:white;padding:25px;font-size:12px}.foot a{color:#dfc18a}
-</style></head><body><div class="top">JJME · CONCRETE BUILDING BLOCKS</div><nav class="nav"><a class="brand" href="index.html">JJME</a></nav><main class="card"><h1>Customer login</h1><p class="intro">Sign in to view your JJME account and order history. Checkout is also available as a guest.</p><form id="loginForm"><div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required></div><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn" type="submit">SIGN IN</button></form><p id="message" class="notice" role="status">Your password is sent securely to JJME's account service and stored only as a password hash.</p><div class="links"><a href="signup.html">Create an account</a><br><a href="checkout.html">Continue as guest / Place an order</a><br><a href="index.html">Return to home</a></div></main><footer class="foot">Support: <a href="mailto:jjemcompanyltd@gmail.com">jjemcompanyltd@gmail.com</a> · <a href="https://wa.me/211924200095">WhatsApp</a></footer><script>
-const API='https://jjme-api-yfvr.onrender.com';const apiReady=fetch(API+'/healthz',{credentials:'include',cache:'no-store'}).catch(()=>null);
-document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('message'),btn=e.currentTarget.querySelector('button');btn.disabled=true;msg.textContent='Connecting securely…';try{await apiReady;msg.textContent='Signing in…';const r=await fetch(API+'/api/customer/login',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('email').value,password:document.getElementById('password').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not sign in.');location.href='account.html'}catch(x){msg.textContent=x.message}finally{btn.disabled=false}});
+</style></head><body><div class="top">JJME · CONCRETE BUILDING BLOCKS</div><nav class="nav"><a class="brand" href="index.html">JJME</a></nav><main class="card"><h1>Customer login</h1><p class="intro">Sign in to view your JJME account and order history. Checkout is also available as a guest.</p><form id="loginForm"><div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required></div><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn" type="submit">SIGN IN</button></form><p id="message" class="notice" role="status">Your password is sent securely to JJME's account service and stored only as a password hash.</p><div class="links"><a href="signup.html">Create an account</a><br><a href="checkout.html">Continue as guest / Place an order</a><br><a href="index.html">Return to home</a></div></main><footer class="foot">Support: <a href="mailto:jjemcompanyltd@gmail.com">jjemcompanyltd@gmail.com</a> · <a href="https://wa.me/211924200095">WhatsApp</a></footer><script type="module">
+const API = 'https://jjme-api-yfvr.onrender.com';
+const form = document.querySelector('#loginForm');
+const message = document.querySelector('#message');
+const button = form.querySelector('button[type="submit"]');
+const fields = Object.fromEntries(['email', 'password'].map(id => [id, document.getElementById(id)]));
+const setBusy = busy => {
+  button.disabled = busy;
+  button.textContent = busy ? 'SIGNING IN…' : 'SIGN IN';
+  form.setAttribute('aria-busy', String(busy));
+};
+const warmup = fetch(`${API}/healthz`, { credentials: 'include', cache: 'no-store' }).catch(() => null);
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  setBusy(true);
+  message.textContent = 'Connecting securely…';
+  try {
+    await warmup;
+    const response = await fetch(`${API}/api/customer/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: fields.email.value.trim(), password: fields.password.value })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Sign-in failed. Please try again.');
+    message.textContent = 'Signed in. Opening your account…';
+    window.location.assign('account.html');
+  } catch (error) {
+    message.textContent = error instanceof Error ? error.message : 'Connection failed. Please try again.';
+  } finally {
+    setBusy(false);
+  }
+});
 </script></body></html>
