@@ -52,16 +52,4 @@ document.getElementById('orderForm').addEventListener('submit', async (event) =>
   }
 });
 update();
-</script></body></html>+(n*1.5).toFixed(2)}
-qty.addEventListener('input',update);
-document.getElementById('orderForm').addEventListener('submit',async e=>{
- e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;update();
- const d=new FormData(form),status=document.getElementById('status'),button=form.querySelector('button');
- const payload={name:d.get('name'),email:d.get('email'),phone:d.get('phone'),quantity:Number(qty.value),fulfilment:d.get('fulfilment'),address:d.get('address'),notes:d.get('notes')};
- button.disabled=true;button.textContent='SAVING ORDER…';status.textContent='Saving your cash order request securely…';
- try{const response=await fetch(API+'/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Order could not be saved.');
- status.textContent='Order request #'+result.order.id+' saved. JJME will contact you to confirm stock, final price and delivery or collection. Payment remains cash only.';form.reset();qty.value=1;update();
- }catch(err){status.textContent=err.message+' You can contact JJME at jjemcompanyltd@gmail.com or WhatsApp +211924200095.';}
- finally{button.disabled=false;button.textContent='SEND CASH ORDER REQUEST';}
-});update();
 </script></body></html>
