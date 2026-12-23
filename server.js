@@ -39,7 +39,7 @@ app.use(session({
   cookie: {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'none',
+    sameSite: 'lax',
     maxAge: 8 * 60 * 60 * 1000
   }
 }));
@@ -50,6 +50,14 @@ const adminEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
 
 async function initDb() {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS customers (
+      id BIGSERIAL PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      phone TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS admins (
       id BIGSERIAL PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
@@ -72,6 +80,8 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT REFERENCES customers(id) ON DELETE SET NULL;
+    CREATE INDEX IF NOT EXISTS orders_customer_id_idx ON orders(customer_id);
     CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
   `);
 }
@@ -105,16 +115,76 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     }
     const total = (quantity * 1.5).toFixed(2);
     const result = await pool.query(
-      `INSERT INTO orders (customer_name, customer_email, customer_phone, quantity, estimated_total, fulfilment, address, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      `INSERT INTO orders (customer_id, customer_name, customer_email, customer_phone, quantity, estimated_total, fulfilment, address, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        RETURNING id, quantity, estimated_total, status, created_at`,
-      [name,email,phone,quantity,total,fulfilment,address,notes]
+      [req.session.customerId || null,name,email,phone,quantity,total,fulfilment,address,notes]
     );
     res.status(201).json({ message: 'Order request saved. JJME must confirm it with you.', order: result.rows[0] });
   } catch (err) {
     console.error('Order save failed:', err.message);
     res.status(500).json({ error: 'We could not save your order. Please try again or contact JJME by WhatsApp.' });
   }
+});
+
+function requireCustomer(req, res, next) {
+  if (!req.session || !Number.isSafeInteger(req.session.customerId)) return res.status(401).json({ error: 'Please sign in to your JJME customer account.' });
+  next();
+}
+
+app.post('/api/customer/signup', authLimiter, async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 120);
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
+    const phone = String(req.body.phone || '').trim().slice(0, 50);
+    const password = String(req.body.password || '');
+    if (!name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Enter your name, a valid email and a password between 12 and 128 characters.' });
+    const hash = await bcrypt.hash(password, 12);
+    const result = await pool.query('INSERT INTO customers (full_name,email,phone,password_hash) VALUES ($1,$2,$3,$4) RETURNING id,full_name,email', [name,email,phone,hash]);
+    req.session.regenerate(err => {
+      if (err) return res.status(500).json({ error: 'Account created. Please sign in.' });
+      req.session.customerId = Number(result.rows[0].id);
+      req.session.customerEmail = result.rows[0].email;
+      req.session.save(saveErr => saveErr ? res.status(500).json({ error: 'Account created. Please sign in.' }) : res.status(201).json({ customer: result.rows[0] }));
+    });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+    console.error('Customer signup failed:', err.message);
+    res.status(500).json({ error: 'Could not create your account.' });
+  }
+});
+
+app.post('/api/customer/login', authLimiter, async (req, res) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const result = await pool.query('SELECT id,full_name,email,password_hash FROM customers WHERE email=$1', [email]);
+    if (!result.rowCount || !(await bcrypt.compare(password, result.rows[0].password_hash))) return res.status(401).json({ error: 'Invalid email or password.' });
+    req.session.regenerate(err => {
+      if (err) return res.status(500).json({ error: 'Could not start a secure session.' });
+      req.session.customerId = Number(result.rows[0].id);
+      req.session.customerEmail = result.rows[0].email;
+      req.session.save(saveErr => saveErr ? res.status(500).json({ error: 'Could not save your session.' }) : res.json({ customer: { id: result.rows[0].id, full_name: result.rows[0].full_name, email: result.rows[0].email } }));
+    });
+  } catch (err) {
+    console.error('Customer login failed:', err.message);
+    res.status(500).json({ error: 'Could not sign in.' });
+  }
+});
+
+app.get('/api/customer/me', requireCustomer, async (req, res) => {
+  const result = await pool.query('SELECT id,full_name,email,phone FROM customers WHERE id=$1', [req.session.customerId]);
+  if (!result.rowCount) return res.status(401).json({ error: 'Customer account not found.' });
+  res.json({ customer: result.rows[0] });
+});
+
+app.post('/api/customer/logout', requireCustomer, (req, res) => {
+  req.session.destroy(() => res.json({ message: 'Signed out.' }));
+});
+
+app.get('/api/customer/orders', requireCustomer, async (req, res) => {
+  const result = await pool.query('SELECT id,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
+  res.json({ orders: result.rows });
 });
 
 app.get('/api/admin/setup-status', async (_req, res) => {
