@@ -34,8 +34,11 @@ document.getElementById('loginForm').addEventListener('submit', async event => {
       email: document.getElementById('email').value.trim(),
       password: document.getElementById('password').value
     }) });
-    msg.textContent = 'Signed in. Loading management…';
-    await check();
+    auth.classList.add('hidden');
+    dashboard.classList.remove('hidden');
+    document.getElementById('signedIn').textContent = 'Signed in as ' + document.getElementById('email').value.trim();
+    msg.textContent = '';
+    void loadOrders();
   } catch (error) {
     msg.textContent = error instanceof Error ? error.message : 'Sign-in failed. Please try again.';
   } finally {
