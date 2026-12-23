@@ -138,7 +138,7 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
     const phone = String(req.body.phone || '').trim().slice(0, 50);
     const password = String(req.body.password || '');
-    if (!name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Enter your name, a valid email and a password between 12 and 128 characters.' });
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Enter your name, a valid email and a password between 12 and 128 characters.' });
     const hash = await bcrypt.hash(password, 12);
     const result = await pool.query('INSERT INTO customers (full_name,email,phone,password_hash) VALUES ($1,$2,$3,$4) RETURNING id,full_name,email', [name,email,phone,hash]);
     req.session.regenerate(err => {
