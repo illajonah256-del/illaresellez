@@ -43,11 +43,48 @@ footer{font-family:Arial,sans-serif;line-height:2}
 @media(max-width:600px){.hero{min-height:410px;background-position:58% center}.hero h1{font-size:42px}.product img{height:245px}section{padding-top:52px;padding-bottom:52px}header{gap:10px}.logo{letter-spacing:1.5px}nav a{font-size:10px;letter-spacing:.5px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
 </style>
-<style>.announcement{background:#211b18;color:#e9dfd1;text-align:center;padding:9px 12px;font:10px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase}.announcement span{color:#d8bd8b;padding:0 8px}@media(max-width:480px){.announcement{font-size:9px;letter-spacing:.8px}}</style></head><body>
+<style>.announcement{background:#211b18;color:#e9dfd1;text-align:center;padding:9px 12px;font:10px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase}.announcement span{color:#d8bd8b;padding:0 8px}@media(max-width:480px){.announcement{font-size:9px;letter-spacing:.8px}}</style>
+<style>
+.jewelry-guide{background:#f1e9dd;border-top:1px solid #e6dac9;border-bottom:1px solid #e6dac9}
+.guide-heading{text-align:center;margin:0 auto 30px}.guide-kicker{font:10px Arial,sans-serif;letter-spacing:2.4px;color:#9b7444;font-weight:700}
+.trust-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:1050px;margin:0 auto 58px}
+.trust-card{background:#fffdf9;border:1px solid #e5d9c9;padding:25px 22px;min-height:185px}
+.trust-icon{display:block;color:#ad854d;font-size:27px;margin-bottom:14px}
+.trust-card h3,.faq-wrap h3{font:22px Georgia,serif;margin:0 0 10px}
+.trust-card p,.faq-wrap p{font:13px/1.7 Arial,sans-serif;color:#6f665d;margin:0}
+.faq-wrap{max-width:1050px;margin:0 auto;display:grid;grid-template-columns:.8fr 1.2fr;gap:45px}
+.faq-list details{border-bottom:1px solid #d9cbbb;padding:15px 2px}
+.faq-list summary{cursor:pointer;list-style:none;font:16px Georgia,serif;position:relative;padding-right:25px}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary:after{content:"+";position:absolute;right:3px;color:#9b7444;font:20px Arial,sans-serif}
+.faq-list details[open] summary:after{content:"−"}
+.faq-list details p{padding:10px 20px 0 0}
+.faq-list a{color:#8c6239}
+@media(max-width:650px){.trust-grid{grid-template-columns:1fr;gap:10px}.trust-card{min-height:0;padding:20px}.faq-wrap{grid-template-columns:1fr;gap:20px}}
+</style>
+</head><body>
 <div class="announcement">A curated collection of rings &amp; bracelets <span aria-hidden="true">✦</span> Discover your signature shine</div>
 <header><div class="logo">ILLARSELLEZ</div><nav><a href="#shop">Shop</a><a href="#story">Our Story</a><a href="#checkout">Bag (<span id="count">0</span>)</a></nav></header>
 <div class="hero"><div><div class="eyebrow">A little brilliance, every day</div><h1>Jewelry that speaks your style.</h1><p>Discover statement rings and bracelets selected to bring a little extra shine to every moment.</p><a class="cta" href="#shop">Explore the collection</a></div></div>
 <section id="shop"><h2 class="section-title">The Collection</h2><p class="sub">Moicify-sourced rings and bracelets</p><p class="supplier-note">Supplier product names, base prices, variant details and product images are taken from Moicify listings. Retail prices use your requested 10× markup. Supplier prices, stock and options can change, so verify before accepting orders.</p><div class="shop-tools"><input id="product-search" type="search" placeholder="Search rings and bracelets…" aria-label="Search products"><select id="category-filter" aria-label="Filter products by category"><option value="all">All jewelry</option><option value="ring">Rings</option><option value="bracelet">Bracelets</option></select></div><div class="grid" id="products"></div></section>
+
+<section id="jewelry-guide" class="jewelry-guide">
+  <div class="guide-heading"><span class="guide-kicker">THE DETAILS MATTER</span><h2 class="section-title">A little more to love</h2><p class="sub">Know what makes each piece special before it reaches your collection.</p></div>
+  <div class="trust-grid">
+    <article class="trust-card"><span class="trust-icon">✧</span><h3>Materials, made clear</h3><p>Selected styles list 925 sterling silver. Check each product description for its exact material and finish.</p></article>
+    <article class="trust-card"><span class="trust-icon">◇</span><h3>Certification details</h3><p>GRA certificate information is listed for selected Moissanite styles. Review the individual product details before ordering.</p></article>
+    <article class="trust-card"><span class="trust-icon">⌁</span><h3>Find your fit</h3><p>Ring sizes and bracelet lengths vary by style. Check the available options in the supplier listing before you buy.</p></article>
+  </div>
+  <div class="faq-wrap"><div><span class="guide-kicker">NEED TO KNOW?</span><h3>Shopping, made simple.</h3><p>Quick answers to help you choose with confidence.</p></div>
+    <div class="faq-list">
+      <details><summary>What is Moissanite?</summary><p>Moissanite is a gemstone made from silicon carbide. It is known for its bright sparkle and durability.</p></details>
+      <details><summary>Are all pieces made from 925 sterling silver?</summary><p>Materials vary by product and variant. Please check the individual product description and supplier listing for the exact material.</p></details>
+      <details><summary>How do I choose my size?</summary><p>Check the size options shown for the specific ring or bracelet. If you are unsure, contact us before placing your order.</p></details>
+      <details><summary>How can I ask about delivery?</summary><p>For current delivery estimates and availability, email <a href="mailto:illajonah256@gmail.com">illajonah256@gmail.com</a> before ordering.</p></details>
+    </div>
+  </div>
+</section>
+
 <section id="story"><h2 class="section-title">The illarsellez story</h2><p class="sub">Thoughtful details. Confident style. Everyday shine.</p><p style="max-width:700px;margin:auto;text-align:center;line-height:1.8;color:#665d54">illarsellez brings together statement rings and bracelets for people who love a little extra sparkle. Product specifications and availability are subject to the supplier's current listing.</p></section>
 <section id="checkout"><h2 class="section-title">Your Shopping Bag</h2><p class="sub">Review your pieces before checkout</p><div class="cart"><h3>Order summary</h3><div id="cartlines">Your bag is empty.</div><div id="complete-look"></div><div class="checkout"><strong>Total: <span id="total">$0.00</span></strong><button class="paybtn" id="paybtn" onclick="startStripeCheckout()">Pay with Stripe</button></div><div class="wallet-options" aria-label="Wallet payment option"><span class="wallet-option">Link</span><p class="wallet-caption">Link is presented by Stripe when supported by your device, browser, account and currency.</p></div><div class="note"><b>Secure checkout.</b> When enabled, payment is completed on Stripe’s hosted checkout page. ILLARSELLEZ does not collect or store your card details. Prices are charged in USD.</div><div id="status" aria-live="polite"></div></div></section>
 <footer>© 2026 illarsellez · Fine jewelry, made to be noticed<br><a href="mailto:illajonah256@gmail.com">illajonah256@gmail.com</a></footer>
