@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: jjme-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jjme-orders-db
+          property: connectionString
+      - key: ADMIN_EMAIL
+        value: jjemcompanyltd@gmail.com
+      - key: ADMIN_SETUP_TOKEN
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SITE_ORIGIN
+        value: https://jjme.onrender.com
+      - key: NODE_ENV
+        value: production
