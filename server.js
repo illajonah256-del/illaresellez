@@ -187,8 +187,7 @@ app.get('/api/customer/orders', requireCustomer, async (req, res) => {
 });
 
 app.get('/api/admin/setup-status', async (_req, res) => {
-  try {
-    const result = await pool.query('SELECT EXISTS (SELECT 1 FROM admins WHERE email=$1) AS configured', [adminEmail]);
+  try {    const result = await pool.query('SELECT EXISTS (SELECT 1 FROM admins WHERE email=$1) AS configured', [adminEmail]);
     res.json({ configured: result.rows[0].configured });
   } catch { res.status(500).json({ error: 'Could not check management setup.' }); }
 });
@@ -232,6 +231,38 @@ app.post('/api/admin/login', authLimiter, async (req, res) => {
   } catch (err) {
     console.error('Admin login failed:', err.message);
     res.status(500).json({ error: 'Could not sign in.' });
+  }
+});
+
+app.post('/api/admin/reset-password', authLimiter, async (req, res) => {
+  const token = String(req.body.token || '');
+  const newPassword = String(req.body.newPassword || '');
+  if (newPassword.length < 12 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'Use a new password between 12 and 128 characters.' });
+  }
+  if (!process.env.ADMIN_PASSWORD_RESET_TOKEN || !token) {
+    return res.status(403).json({ error: 'Password reset is not available or the reset token is invalid.' });
+  }
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const tokenRow = await client.query('SELECT token_hash FROM admin_password_reset_tokens WHERE token_hash=$1 AND consumed_at IS NULL FOR UPDATE', [tokenHash]);
+    if (!tokenRow.rowCount || !safeEqual(token, process.env.ADMIN_PASSWORD_RESET_TOKEN)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Invalid or already-used reset token.' });
+    }
+    const hash = await bcrypt.hash(newPassword, 12);
+    await client.query('UPDATE admins SET password_hash=$1 WHERE email=$2', [hash, adminEmail]);
+    await client.query('UPDATE admin_password_reset_tokens SET consumed_at=NOW() WHERE token_hash=$1', [tokenHash]);
+    await client.query('COMMIT');
+    res.json({ message: 'Management password reset successfully. Sign in with your new password.' });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Admin password reset failed:', err.message);
+    res.status(500).json({ error: 'Could not reset the management password.' });
+  } finally {
+    client.release();
   }
 });
 
