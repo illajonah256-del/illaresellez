@@ -1,2 +1,206 @@
-// JJME currently operates as a static storefront with cash order requests by email.
-// No online payment processing or customer-account backend is enabled.
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const rateLimit = require('express-rate-limit');
+const session = require('express-session');
+const PgSession = require('connect-pg-simple')(session);
+const { Pool } = require('pg');
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(cors({
+  origin: process.env.SITE_ORIGIN || 'https://jjme.onrender.com',
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
+}));
+app.use(express.json({ limit: '20kb' }));
+
+if (!process.env.DATABASE_URL || !process.env.SESSION_SECRET || !process.env.ADMIN_EMAIL) {
+  console.error('Missing required DATABASE_URL, SESSION_SECRET or ADMIN_EMAIL environment variable.');
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+  max: 5
+});
+
+app.use(session({
+  store: new PgSession({ pool, tableName: 'user_sessions', createTableIfMissing: true }),
+  name: 'jjme_admin_session',
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'none',
+    maxAge: 8 * 60 * 60 * 1000
+  }
+}));
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false });
+const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+const adminEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
+
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS admins (
+      id BIGSERIAL PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS orders (
+      id BIGSERIAL PRIMARY KEY,
+      customer_name TEXT NOT NULL,
+      customer_email TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      quantity INTEGER NOT NULL CHECK (quantity > 0),
+      estimated_total NUMERIC(12,2) NOT NULL,
+      fulfilment TEXT NOT NULL CHECK (fulfilment IN ('Cash on delivery','Cash at agreed collection')),
+      address TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      payment_method TEXT NOT NULL DEFAULT 'cash' CHECK (payment_method = 'cash'),
+      cash_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (cash_status IN ('unpaid','paid')),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','fulfilled','cancelled')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
+  `);
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.session || req.session.adminEmail !== adminEmail) return res.status(401).json({ error: 'Please sign in as JJME management.' });
+  next();
+}
+function safeEqual(a, b) {
+  const aa = Buffer.from(String(a || ''));
+  const bb = Buffer.from(String(b || ''));
+  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+}
+
+app.get('/healthz', async (_req, res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'jjme-api' }); }
+  catch { res.status(503).json({ ok: false }); }
+});
+
+app.post('/api/orders', orderLimiter, async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 120);
+    const email = String(req.body.email || '').trim().slice(0, 254);
+    const phone = String(req.body.phone || '').trim().slice(0, 50);
+    const quantity = Number(req.body.quantity);
+    const fulfilment = String(req.body.fulfilment || '');
+    const address = String(req.body.address || '').trim().slice(0, 500);
+    const notes = String(req.body.notes || '').trim().slice(0, 2000);
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || !['Cash on delivery','Cash at agreed collection'].includes(fulfilment)) {
+      return res.status(400).json({ error: 'Please check your name, email, phone, quantity and cash fulfilment option.' });
+    }
+    const total = (quantity * 1.5).toFixed(2);
+    const result = await pool.query(
+      `INSERT INTO orders (customer_name, customer_email, customer_phone, quantity, estimated_total, fulfilment, address, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, quantity, estimated_total, status, created_at`,
+      [name,email,phone,quantity,total,fulfilment,address,notes]
+    );
+    res.status(201).json({ message: 'Order request saved. JJME must confirm it with you.', order: result.rows[0] });
+  } catch (err) {
+    console.error('Order save failed:', err.message);
+    res.status(500).json({ error: 'We could not save your order. Please try again or contact JJME by WhatsApp.' });
+  }
+});
+
+app.get('/api/admin/setup-status', async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT EXISTS (SELECT 1 FROM admins WHERE email=$1) AS configured', [adminEmail]);
+    res.json({ configured: result.rows[0].configured });
+  } catch { res.status(500).json({ error: 'Could not check management setup.' }); }
+});
+
+app.post('/api/admin/setup', authLimiter, async (req, res) => {
+  try {
+    const token = String(req.body.token || '');
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    if (!process.env.ADMIN_SETUP_TOKEN || !safeEqual(token, process.env.ADMIN_SETUP_TOKEN)) return res.status(403).json({ error: 'Invalid one-time setup token.' });
+    if (email !== adminEmail) return res.status(403).json({ error: 'Only the configured JJME management email can be registered.' });
+    if (password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Use a password between 12 and 128 characters.' });
+    const exists = await pool.query('SELECT 1 FROM admins WHERE email=$1', [adminEmail]);
+    if (exists.rowCount) return res.status(409).json({ error: 'Management account is already set up. Please sign in.' });
+    const hash = await bcrypt.hash(password, 12);
+    await pool.query('INSERT INTO admins (email,password_hash) VALUES ($1,$2)', [adminEmail,hash]);
+    req.session.adminEmail = adminEmail;
+    req.session.regenerate(err => {
+      if (err) return res.status(500).json({ error: 'Account created. Please sign in.' });
+      req.session.adminEmail = adminEmail;
+      req.session.save(saveErr => saveErr ? res.status(500).json({ error: 'Account created. Please sign in.' }) : res.json({ message: 'Management account created.' }));
+    });
+  } catch (err) {
+    console.error('Admin setup failed:', err.message);
+    res.status(500).json({ error: 'Could not create the management account.' });
+  }
+});
+
+app.post('/api/admin/login', authLimiter, async (req, res) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    if (email !== adminEmail) return res.status(401).json({ error: 'Invalid management email or password.' });
+    const result = await pool.query('SELECT password_hash FROM admins WHERE email=$1', [adminEmail]);
+    if (!result.rowCount || !(await bcrypt.compare(password, result.rows[0].password_hash))) return res.status(401).json({ error: 'Invalid management email or password.' });
+    req.session.regenerate(err => {
+      if (err) return res.status(500).json({ error: 'Could not start a secure session.' });
+      req.session.adminEmail = adminEmail;
+      req.session.save(saveErr => saveErr ? res.status(500).json({ error: 'Could not save your session.' }) : res.json({ message: 'Signed in.' }));
+    });
+  } catch (err) {
+    console.error('Admin login failed:', err.message);
+    res.status(500).json({ error: 'Could not sign in.' });
+  }
+});
+
+app.get('/api/admin/me', requireAdmin, (_req, res) => res.json({ email: adminEmail }));
+app.post('/api/admin/logout', requireAdmin, (req, res) => req.session.destroy(() => res.json({ message: 'Signed out.' })));
+
+app.get('/api/admin/orders', requireAdmin, async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT id, customer_name, customer_email, customer_phone, quantity, estimated_total, fulfilment, address, notes, payment_method, cash_status, status, created_at FROM orders ORDER BY created_at DESC LIMIT 500');
+    res.json({ orders: result.rows });
+  } catch (err) {
+    console.error('Order listing failed:', err.message);
+    res.status(500).json({ error: 'Could not load orders.' });
+  }
+});
+
+app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const status = String(req.body.status || '');
+    const cashStatus = String(req.body.cash_status || '');
+    if (!Number.isSafeInteger(id) || id < 1 || !['pending','confirmed','fulfilled','cancelled'].includes(status) || !['unpaid','paid'].includes(cashStatus)) {
+      return res.status(400).json({ error: 'Invalid order update.' });
+    }
+    const result = await pool.query(
+      'UPDATE orders SET status=$1,cash_status=$2,updated_at=NOW() WHERE id=$3 RETURNING id,status,cash_status',
+      [status,cashStatus,id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Order not found.' });
+    res.json({ order: result.rows[0] });
+  } catch (err) {
+    console.error('Order update failed:', err.message);
+    res.status(500).json({ error: 'Could not update the order.' });
+  }
+});
+
+const port = Number(process.env.PORT || 3000);
+initDb().then(() => app.listen(port, () => console.log('JJME API listening on', port))).catch(err => {
+  console.error('Database initialization failed:', err.message);
+  process.exit(1);
+});
