@@ -209,8 +209,8 @@ app.post('/api/orders', orderLimiter, requireCustomer, async (req, res) => {
 app.post('/api/orders/track', trackingLimiter, async (req, res) => {
   const id = Number(req.body.orderId);
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
-  const phoneDigits = String(req.body.phone || '').replace(/\\D/g, '').slice(0, 30);
-  if (!Number.isSafeInteger(id) || id < 1 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || phoneDigits.length < 6) {
+  const phoneDigits = String(req.body.phone || '').replace(/\D/g, '').slice(0, 30);
+  if (!Number.isSafeInteger(id) || id < 1 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phoneDigits.length < 6) {
     return res.status(400).json({ error: 'Enter your order number, order email and phone number.' });
   }
   try {
@@ -262,19 +262,19 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
 app.post('/api/customer/forgot-password', authLimiter, async (req, res) => {
   if (!mailer) return res.status(503).json({ error: 'Customer email recovery is not configured yet. Please contact JJME support.' });
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   try {
     const found = await pool.query('SELECT id,email FROM customers WHERE email=$1', [email]);
     if (found.rowCount) {
       const token = crypto.randomBytes(32).toString('hex');
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
       await pool.query('INSERT INTO customer_password_reset_tokens (token_hash,customer_id,expires_at) VALUES ($1,$2,NOW()+INTERVAL \'30 minutes\')', [tokenHash,found.rows[0].id]);
-      const link = process.env.SITE_ORIGIN.replace(/\\/$/,'') + '/reset-password.html?token=' + encodeURIComponent(token);
+      const link = process.env.SITE_ORIGIN.replace(/\/+$/,'') + '/reset-password.html?token=' + encodeURIComponent(token);
       await mailer.sendMail({
         from: process.env.SMTP_FROM,
         to: found.rows[0].email,
         subject: 'Reset your JJME customer password',
-        text: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\\nIf you did not request this, ignore this email.',
+        text: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\nIf you did not request this, ignore this email.',
         html: '<p>We received a request to reset your JJME password.</p><p><a href="' + link + '">Reset your password</a></p><p>This one-time link expires in 30 minutes. If you did not request it, ignore this email.</p>'
       });
     }
