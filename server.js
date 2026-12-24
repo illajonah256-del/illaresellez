@@ -274,6 +274,23 @@ app.get('/api/customer/orders', requireCustomer, async (req, res) => {
   res.json({ orders: result.rows });
 });
 
+app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async (req,res)=>{
+ const id=Number(req.params.id); if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'Invalid order number.'});
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  const found=await client.query('SELECT id,status,product_type,order_items,quantity FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',[id,req.session.customerId]);
+  if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'That order was not found in your account.'});}
+  const o=found.rows[0]; if(o.status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'Only pending orders can be cancelled from your account. Please contact JJME for help.'});}
+  let items=Array.isArray(o.order_items)?o.order_items:[];if(!items.length)items=[{productType:o.product_type||'solid',quantity:Number(o.quantity)}];
+  for(const item of items){const type=String(item.productType||'').toLowerCase(),qty=Number(item.quantity);if(!['solid','hollow'].includes(type)||!Number.isSafeInteger(qty)||qty<1)throw new Error('Invalid saved order items.');await client.query('UPDATE product_inventory SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE product_type=$2',[qty,type]);}
+  const updated=await client.query("UPDATE orders SET status='cancelled',updated_at=NOW() WHERE id=$1 AND customer_id=$2 AND status='pending' RETURNING id,status,updated_at",[id,req.session.customerId]);
+  if(!updated.rowCount)throw new Error('Order status changed. Refresh your account and try again.');
+  await client.query('COMMIT');res.json({message:'Your pending order has been cancelled.',order:updated.rows[0]});
+ }catch(err){await client.query('ROLLBACK').catch(()=>{});console.error('Customer order cancellation failed:',err.message);res.status(500).json({error:'Could not cancel this order. Please contact JJME.'});}
+ finally{client.release();}
+});
+
 app.get('/api/admin/setup-status', async (_req, res) => {
   try {    const result = await pool.query('SELECT EXISTS (SELECT 1 FROM admins WHERE email=$1) AS configured', [adminEmail]);
     res.json({ configured: result.rows[0].configured });
