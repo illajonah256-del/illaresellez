@@ -260,7 +260,7 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
 });
 
 app.post('/api/customer/forgot-password', authLimiter, async (req, res) => {
-  if (!mailer || !process.env.SITE_ORIGIN) return res.status(503).json({ error: 'Customer email recovery is not configured yet. Please contact JJME support.' });
+  if (!mailer) return res.status(503).json({ error: 'Customer email recovery is not configured yet. Please contact JJME support.' });
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
   if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   try {
@@ -365,9 +365,9 @@ app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async
  const client=await pool.connect();
  try{
   await client.query('BEGIN');
-  const found=await client.query('SELECT id,status,product_type,order_items,quantity FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',[id,req.session.customerId]);
+  const found=await client.query('SELECT id,status,cash_status,product_type,order_items,quantity FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',[id,req.session.customerId]);
   if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'That order was not found in your account.'});}
-  const o=found.rows[0]; if(o.status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'Only pending orders can be cancelled from your account. Please contact JJME for help.'});}
+  const o=found.rows[0]; if(o.status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'Only pending orders can be cancelled from your account. Please contact JJME for help.'});} if(o.cash_status==='paid'){await client.query('ROLLBACK');return res.status(409).json({error:'This order is marked as paid. Please contact JJME to arrange cancellation and resolve the cash record.'});}
   let items=Array.isArray(o.order_items)?o.order_items:[];if(!items.length)items=[{productType:o.product_type||'solid',quantity:Number(o.quantity)}];
   for(const item of items){const type=String(item.productType||'').toLowerCase(),qty=Number(item.quantity);if(!['solid','hollow'].includes(type)||!Number.isSafeInteger(qty)||qty<1)throw new Error('Invalid saved order items.');await client.query('UPDATE product_inventory SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE product_type=$2',[qty,type]);}
   const updated=await client.query("UPDATE orders SET status='cancelled',updated_at=NOW() WHERE id=$1 AND customer_id=$2 AND status='pending' RETURNING id,status,updated_at",[id,req.session.customerId]);
@@ -479,6 +479,27 @@ app.post('/api/admin/change-password', authLimiter, requireAdmin, async (req, re
 
 app.get('/api/admin/me', requireAdmin, (_req, res) => res.json({ email: adminEmail }));
 app.post('/api/admin/logout', requireAdmin, (req, res) => req.session.destroy(() => res.json({ message: 'Signed out.' })));
+
+app.get('/api/admin/backup', requireAdmin, async (_req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN READ ONLY');
+    const [customers,admins,orders,inventory] = await Promise.all([
+      client.query('SELECT id,full_name,email,phone,password_hash,created_at FROM customers ORDER BY id'),
+      client.query('SELECT id,email,password_hash,created_at FROM admins ORDER BY id'),
+      client.query('SELECT * FROM orders ORDER BY id'),
+      client.query('SELECT * FROM product_inventory ORDER BY product_type')
+    ]);
+    await client.query('COMMIT');
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Disposition', 'attachment; filename="jjme-backup-' + new Date().toISOString().slice(0,10) + '.json"');
+    res.json({format:'jjme-backup-v1',createdAt:new Date().toISOString(),warning:'Contains password hashes and customer personal data. Store securely.',data:{customers:customers.rows,admins:admins.rows,orders:orders.rows,inventory:inventory.rows}});
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('JJME backup export failed:', err.message);
+    res.status(500).json({error:'Could not create the database backup.'});
+  } finally { client.release(); }
+});
 
 app.get('/api/admin/inventory', requireAdmin, async (_req, res) => {
   try {
