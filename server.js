@@ -74,6 +74,7 @@ async function initDb() {
       customer_email TEXT NOT NULL,
       customer_phone TEXT NOT NULL,
       product_type TEXT NOT NULL DEFAULT 'solid' CHECK (product_type IN ('solid','hollow')),
+      order_items JSONB NOT NULL DEFAULT '[]'::jsonb,
       quantity INTEGER NOT NULL CHECK (quantity > 0),
       estimated_total NUMERIC(12,2) NOT NULL,
       fulfilment TEXT NOT NULL CHECK (fulfilment IN ('Cash on delivery','Cash at agreed collection')),
@@ -87,6 +88,7 @@ async function initDb() {
     );
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT REFERENCES customers(id) ON DELETE SET NULL;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_type TEXT NOT NULL DEFAULT 'solid' CHECK (product_type IN ('solid','hollow'));
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_items JSONB NOT NULL DEFAULT '[]'::jsonb;
     CREATE INDEX IF NOT EXISTS orders_customer_id_idx ON orders(customer_id);
     CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
   `);
@@ -112,30 +114,42 @@ app.get('/healthz', async (_req, res) => {
 });
 
 app.post('/api/orders', orderLimiter, async (req, res) => {
+  const client = await pool.connect();
   try {
     const name = String(req.body.name || '').trim().slice(0, 120);
-    const email = String(req.body.email || '').trim().slice(0, 254);
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
     const phone = String(req.body.phone || '').trim().slice(0, 50);
-    const quantity = Number(req.body.quantity);
-    const productType = String(req.body.productType || 'solid').toLowerCase();
     const fulfilment = String(req.body.fulfilment || '');
     const address = String(req.body.address || '').trim().slice(0, 500);
     const notes = String(req.body.notes || '').trim().slice(0, 2000);
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || !['solid','hollow'].includes(productType) || !['Cash on delivery','Cash at agreed collection'].includes(fulfilment)) {
-      return res.status(400).json({ error: 'Please check your name, email, phone, quantity and cash fulfilment option.' });
-    }
-    const total = (quantity * 1.5).toFixed(2);
-    const result = await pool.query(
-      `INSERT INTO orders (customer_id, customer_name, customer_email, customer_phone, product_type, quantity, estimated_total, fulfilment, address, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       RETURNING id, product_type, quantity, estimated_total, status, created_at`,
-      [req.session.customerId || null,name,email,phone,productType,quantity,total,fulfilment,address,notes]
+    let items = req.body.items;
+    if (!Array.isArray(items)) items = [{ productType: String(req.body.productType || 'solid').toLowerCase(), quantity: Number(req.body.quantity) }];
+    if (items.length < 1 || items.length > 2) return res.status(400).json({ error: 'Choose solid blocks, hollow blocks, or both.' });
+    const seen = new Set();
+    const cleanItems = items.map(item => {
+      const productType = String(item.productType || '').toLowerCase(), quantity = Number(item.quantity);
+      if (!['solid','hollow'].includes(productType) || seen.has(productType) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) throw new Error('Each block type needs a whole quantity of at least 1.');
+      seen.add(productType);
+      return { productType, quantity, unitPrice: 1.5, lineTotal: Number((quantity * 1.5).toFixed(2)) };
+    });
+    const quantity = cleanItems.reduce((sum,item)=>sum+item.quantity,0);
+    const total = cleanItems.reduce((sum,item)=>sum+item.lineTotal,0).toFixed(2);
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone || quantity > 1000000 || !['Cash on delivery','Cash at agreed collection'].includes(fulfilment)) return res.status(400).json({ error: 'Please check your name, email, phone, quantities and cash fulfilment option.' });
+    await client.query('BEGIN');
+    const result = await client.query(
+      `INSERT INTO orders (customer_id,customer_name,customer_email,customer_phone,product_type,order_items,quantity,estimated_total,fulfilment,address,notes)
+       VALUES ($1,$2,$3,$4,'solid',$5::jsonb,$6,$7,$8,$9,$10)
+       RETURNING id,order_items,quantity,estimated_total,status,created_at`,
+      [req.session.customerId || null,name,email,phone,JSON.stringify(cleanItems),quantity,total,fulfilment,address,notes]
     );
+    await client.query('COMMIT');
     res.status(201).json({ message: 'Order request saved. JJME must confirm it with you.', order: result.rows[0] });
-  } catch (err) {
-    console.error('Order save failed:', err.message);
+  } catch(err) {
+    await client.query('ROLLBACK').catch(()=>{});
+    if (err.message.includes('whole quantity')) return res.status(400).json({ error: err.message });
+    console.error('Order save failed:',err.message);
     res.status(500).json({ error: 'We could not save your order. Please try again or contact JJME by WhatsApp.' });
-  }
+  } finally { client.release(); }
 });
 
 function requireCustomer(req, res, next) {
@@ -193,7 +207,7 @@ app.post('/api/customer/logout', requireCustomer, (req, res) => {
 });
 
 app.get('/api/customer/orders', requireCustomer, async (req, res) => {
-  const result = await pool.query('SELECT id,product_type,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
+  const result = await pool.query('SELECT id,product_type,order_items,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
   res.json({ orders: result.rows });
 });
 
@@ -302,7 +316,7 @@ app.post('/api/admin/logout', requireAdmin, (req, res) => req.session.destroy(()
 
 app.get('/api/admin/orders', requireAdmin, async (_req, res) => {
   try {
-    const result = await pool.query('SELECT id, customer_name, customer_email, customer_phone, quantity, estimated_total, fulfilment, address, notes, payment_method, cash_status, status, created_at FROM orders ORDER BY created_at DESC LIMIT 500');
+    const result = await pool.query('SELECT id, customer_name, customer_email, customer_phone, product_type, order_items, quantity, estimated_total, fulfilment, address, notes, payment_method, cash_status, status, created_at FROM orders ORDER BY created_at DESC LIMIT 500');
     res.json({ orders: result.rows });
   } catch (err) {
     console.error('Order listing failed:', err.message);
