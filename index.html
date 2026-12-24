@@ -6,6 +6,43 @@
 .stock-line{font-size:11px;font-weight:800;color:#47734e;margin-top:7px}.stock-line.out{color:#b34b36}
 .product-modal[hidden]{display:none}.product-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px}.modal-backdrop{position:absolute;inset:0;background:#111b22c9;backdrop-filter:blur(4px)}.modal-card{position:relative;z-index:1;width:min(760px,100%);max-height:92vh;overflow:auto;background:#fff;display:grid;grid-template-columns:1fr 1fr;box-shadow:0 25px 90px #0005}.modal-image{width:100%;height:100%;min-height:390px;object-fit:cover;background:#eee}.modal-copy{padding:30px}.modal-copy h2{font:800 27px Manrope;margin:8px 0}.modal-copy p{font-size:12px;color:#777;line-height:1.7}.modal-close{position:absolute;right:10px;top:8px;border:0;background:#fff;width:34px;height:34px;font-size:25px;z-index:2}.modal-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0}.modal-facts div{background:#f6f5f1;padding:12px}.modal-facts small{display:block;color:#888;font-size:10px}.modal-facts strong{font-size:14px}.modal-qty{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin:15px 0}.modal-qty input{width:100px;padding:10px;border:1px solid #ddd}.modal-actions{display:flex;gap:8px;flex-wrap:wrap}.modal-actions>*{flex:1;text-align:center;padding:13px 10px}.modal-proceed{background:#263d31;color:#fff;font-size:11px;font-weight:800}.modal-login-note{font-size:10px!important}.modal-login-note a{color:#d76b08;font-weight:800}@media(max-width:620px){.modal-card{grid-template-columns:1fr}.modal-image{height:190px;min-height:190px}.modal-copy{padding:20px}.modal-copy h2{font-size:22px}}@media(max-width:900px){.hero-grid{grid-template-columns:190px minmax(0,1fr)}.side-stack{grid-column:1/-1;grid-template-columns:repeat(2,1fr)}.head-main{grid-template-columns:130px 1fr auto;gap:12px}.head-actions{gap:10px}.hero{min-height:300px}.product-photo{height:220px}}
 @media(max-width:620px){.promo{font-size:10px}.head-main{grid-template-columns:1fr auto;gap:9px;padding:11px 0}.brand{font-size:24px}.brand small{font-size:8px}.search{grid-column:1/-1;grid-row:2;height:42px}.head-actions{font-size:0;gap:7px}.head-actions a{font-size:11px}.head-actions .account-link{display:none}.navline .wrap{overflow:auto;gap:20px;white-space:nowrap;min-height:39px}.hero-grid{grid-template-columns:1fr}.categories{display:none}.hero{min-height:280px}.hero-copy{padding:25px}.hero:after{right:-130px;opacity:.25}.side-stack{grid-template-columns:1fr 1fr}.service-strip{grid-template-columns:1fr;gap:13px}.products{grid-template-columns:1fr 1fr;gap:9px}.product-photo{height:145px}.product-info{padding:11px}.product-info h3{font-size:15px}.product-info p{font-size:10px;min-height:45px}.price-row{align-items:flex-start;flex-direction:column}.price{font-size:18px}.add-btn{width:100%;padding:10px 5px}.section-head h2{font-size:18px}.bulk{align-items:flex-start;flex-direction:column}.footer-grid{grid-template-columns:1fr 1fr}.footer-grid>div:first-child{grid-column:1/-1}.copyright{gap:10px;flex-direction:column}.whatsapp{right:10px;bottom:10px}}
+
+/* JJME visual refresh: a clean, confident, Resend-inspired interface */
+:root{--orange:#6d5dfc;--orange2:#5747e8;--ink:#111827;--muted:#667085;--paper:#f7f8fb;--line:#e7e9f0;--green:#172b4d;--max:1280px}
+body{background:#f7f8fb;color:#151923;font-family:Inter,"DM Sans",Arial,sans-serif;letter-spacing:-.01em}
+.promo{background:#111827;color:#e8eaf2;padding:9px 12px;font-size:11px;letter-spacing:.04em}
+.promo b{color:#b7adff}
+.header{background:#fff;color:#151923;border-bottom:1px solid #e8eaf0;box-shadow:0 4px 18px #11182708}
+.brand{color:#111827;letter-spacing:-.06em;font-size:30px}.brand small{color:#777d8b;letter-spacing:.22em}
+.search{border:1px solid #e5e7ef;border-radius:9px;box-shadow:none;background:#f9fafc}
+.search input{background:transparent}.search button{background:#6d5dfc;border-radius:0 8px 8px 0}
+.head-actions{color:#303747}.cart-link{background:#f3f1ff;border:1px solid #e5e0ff;border-radius:9px;color:#5546db}.cart-count{background:#6d5dfc;color:#fff}
+.navline{background:#fff;border-color:#e8eaf0}.navline .wrap{min-height:48px;color:#4b5261}.navline a:hover,.section-head a,.side-card a{color:#6555ed}
+.crumb{color:#89909f;padding:18px 0}
+.categories,.side-card,.hero,.product-card,.service-strip,.info-card,.faq{border:1px solid #e9ebf2;border-radius:13px;box-shadow:0 5px 22px #18213b08}
+.categories{padding:18px 0}.categories h3{letter-spacing:.08em;color:#7b8190}
+.cat-btn{border-radius:0 8px 8px 0;padding:12px 17px}.cat-btn:hover,.cat-btn.active{background:#f2f0ff;color:#5b4be5}
+.hero{border:0;border-radius:16px;min-height:360px;background:radial-gradient(circle at 85% 18%,#a69cff 0,transparent 27%),linear-gradient(125deg,#171b2b,#28234d 62%,#5144a8)}
+.hero:after{opacity:.24;right:-20px;top:-85px;width:400px}
+.eyebrow{color:#c7c0ff;letter-spacing:.16em}
+.hero h1{letter-spacing:-.055em;font-size:clamp(34px,4vw,52px)}
+.hero-cta,.add-btn{background:#7667ff;border-radius:8px;box-shadow:0 5px 14px #6656ed30}.hero-cta{padding:14px 20px}
+.side-card{padding:22px}.side-card strong{font-size:14px}.side-card p{font-size:12px;line-height:1.65}
+.service-strip{padding:18px 22px}.service-icon{background:#f1efff;color:#6555ed}
+.section{margin:34px 0}.section-head h2{font-size:24px;letter-spacing:-.045em}.section-head p{font-size:12px}
+.filter,.sort-tools select,.sort-tools button{border:1px solid #e4e6ee;border-radius:8px;padding:10px 15px}
+.filter.active,.filter:hover,.sort-tools button.active{background:#f1efff;border-color:#d8d1ff;color:#5c4be5}
+.product-card{border-radius:13px}.product-card:hover{transform:translateY(-3px);box-shadow:0 14px 32px #20264a12}
+.product-photo{height:265px;background:#f0f1f5}.product-photo img{transition:transform .35s}.product-card:hover .product-photo img{transform:scale(1.035)}
+.tag{background:#29234e;border-radius:20px;padding:7px 11px}.product-info{padding:20px}.product-info h3{font-size:20px;letter-spacing:-.04em}.product-info p{font-size:12px;line-height:1.6}
+.price{letter-spacing:-.04em}.add-btn{padding:12px 16px}.save-btn{border-radius:8px;border-color:#e5e7ef}
+.bulk{background:linear-gradient(120deg,#171b2b,#28234d);border-radius:15px;padding:30px}.bulk h2{letter-spacing:-.04em}.bulk-tools input{border-radius:8px}
+.faq{padding:22px}.faq details{font-size:13px}.faq p{line-height:1.7}
+.footer{background:#111827;margin-top:48px;padding:42px 0 20px}.footer h3{letter-spacing:-.03em}
+.whatsapp{border-radius:10px;box-shadow:0 8px 24px #168a4a35}
+.modal-card{border-radius:16px;overflow:hidden}.modal-copy h2{letter-spacing:-.04em}.modal-facts div{border-radius:9px;background:#f6f6fb}
+.modal-proceed{background:#20243a;border-radius:8px}
+@media(max-width:620px){.hero{border-radius:14px}.product-photo{height:155px}.product-info{padding:12px}.product-info h3{font-size:15px}.section{margin:26px 0}.section-head h2{font-size:20px}}
 </style></head><body>
 <div class="promo">JJME BUILDING MATERIALS · <b>$1.50 PER BLOCK</b> · CASH PAYMENT ONLY · BULK PRICES NEGOTIABLE</div>
 <header class="header"><div class="wrap head-main"><a class="brand" href="index.html">JJME<small>BUILD BEYOND</small></a><form class="search" id="searchForm" role="search"><input id="searchInput" type="search" placeholder="Search solid blocks, hollow blocks..." aria-label="Search products"><button type="submit">SEARCH</button></form><div class="head-actions"><a class="account-link" href="login.html">♙ Account</a><a class="cart-link" href="checkout.html">🛒 Cart <span class="cart-count" id="cartCount">0</span></a></div></div></header>
