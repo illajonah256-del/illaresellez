@@ -255,6 +255,7 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
     });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+    if (err.code === '23505') return res.status(409).json({ error: 'An account already exists for that email. Please sign in instead.' });
     console.error('Customer signup failed:', err.message);
     res.status(500).json({ error: 'Could not create your account.' });
   }
@@ -372,7 +373,7 @@ app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async
   if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'That order was not found in your account.'});}
   const o=found.rows[0]; if(o.status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'Only pending orders can be cancelled from your account. Please contact JJME for help.'});} if(o.cash_status==='paid'){await client.query('ROLLBACK');return res.status(409).json({error:'This order is marked as paid. Please contact JJME to arrange cancellation and resolve the cash record.'});}
   let items=Array.isArray(o.order_items)?o.order_items:[];if(!items.length)items=[{productType:o.product_type||'solid',quantity:Number(o.quantity)}];
-  for(const item of items){const type=String(item.productType||'').toLowerCase(),qty=Number(item.quantity);if(!['solid','hollow'].includes(type)||!Number.isSafeInteger(qty)||qty<1)throw new Error('Invalid saved order items.');await client.query('UPDATE product_inventory SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE product_type=$2',[qty,type]);}
+  for(const item of items){const type=String(item.productType||'').toLowerCase(),qty=Number(item.quantity);if(!['solid','hollow'].includes(type)||!Number.isSafeInteger(qty)||qty<1)throw new Error('Invalid saved order items.');const restored=await client.query('UPDATE product_inventory SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE product_type=$2 RETURNING product_type',[qty,type]);if(!restored.rowCount)throw new Error('Inventory record missing for '+type+' blocks.');}
   const updated=await client.query("UPDATE orders SET status='cancelled',updated_at=NOW() WHERE id=$1 AND customer_id=$2 AND status='pending' RETURNING id,status,updated_at",[id,req.session.customerId]);
   if(!updated.rowCount)throw new Error('Order status changed. Refresh your account and try again.');
   await client.query('COMMIT');res.json({message:'Your pending order has been cancelled.',order:updated.rows[0]});
