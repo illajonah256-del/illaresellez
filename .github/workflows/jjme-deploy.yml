@@ -1,0 +1,58 @@
+name: JJME deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jjme-render-deploy
+  cancel-in-progress: false
+
+jobs:
+  validate-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up supported Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit
+
+      - name: Check server syntax
+        run: node --check server.js
+
+      - name: Check dependency security
+        run: npm audit --audit-level=high
+
+      - name: Verify Render deploy hooks are configured
+        env:
+          JJME_STATIC_DEPLOY_HOOK: ${{ secrets.JJME_STATIC_DEPLOY_HOOK }}
+          JJME_API_DEPLOY_HOOK: ${{ secrets.JJME_API_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$JJME_STATIC_DEPLOY_HOOK" ] || [ -z "$JJME_API_DEPLOY_HOOK" ]; then
+            echo "::error::Add JJME_STATIC_DEPLOY_HOOK and JJME_API_DEPLOY_HOOK in GitHub Actions secrets. Create each hook in the corresponding Render service Settings page."
+            exit 1
+          fi
+
+      - name: Deploy JJME storefront
+        env:
+          DEPLOY_HOOK: ${{ secrets.JJME_STATIC_DEPLOY_HOOK }}
+        run: |
+          code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --fail --request POST "$DEPLOY_HOOK")
+          echo "Storefront deploy hook accepted (HTTP $code)."
+
+      - name: Deploy JJME API
+        env:
+          DEPLOY_HOOK: ${{ secrets.JJME_API_DEPLOY_HOOK }}
+        run: |
+          code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --fail --request POST "$DEPLOY_HOOK")
+          echo "API deploy hook accepted (HTTP $code)."
