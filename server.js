@@ -46,6 +46,7 @@ app.use(session({
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false });
 const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+const trackingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const adminEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
 
 async function initDb() {
@@ -150,6 +151,32 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     console.error('Order save failed:',err.message);
     res.status(500).json({ error: 'We could not save your order. Please try again or contact JJME by WhatsApp.' });
   } finally { client.release(); }
+});
+
+app.post('/api/orders/track', trackingLimiter, async (req, res) => {
+  const id = Number(req.body.orderId);
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
+  const phoneDigits = String(req.body.phone || '').replace(/\\D/g, '').slice(0, 30);
+  if (!Number.isSafeInteger(id) || id < 1 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || phoneDigits.length < 6) {
+    return res.status(400).json({ error: 'Enter your order number, order email and phone number.' });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT id, order_items, product_type, quantity, estimated_total, fulfilment, status, created_at, updated_at
+       FROM orders
+       WHERE id=$1 AND lower(customer_email)=$2
+         AND regexp_replace(customer_phone, '[^0-9]', '', 'g')=$3
+       LIMIT 1`,
+      [id, email, phoneDigits]
+    );
+    res.set('Cache-Control', 'no-store');
+    if (!result.rowCount) return res.status(404).json({ error: 'We could not match those details to an order. Check them and try again.' });
+    const order = result.rows[0];
+    res.json({ order });
+  } catch (err) {
+    console.error('Order tracking lookup failed:', err.message);
+    res.status(500).json({ error: 'Order tracking is temporarily unavailable. Please contact JJME.' });
+  }
 });
 
 function requireCustomer(req, res, next) {
