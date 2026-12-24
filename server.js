@@ -7,6 +7,7 @@ const PgSession = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -49,6 +50,15 @@ const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHe
 const trackingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const adminEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
 
+const mailConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_FROM);
+const mailer = mailConfigured ? nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT || 587),
+  secure: Number(process.env.SMTP_PORT || 587) === 465,
+  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+}) : null;
+
+
 async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customers (
@@ -65,6 +75,13 @@ async function initDb() {
       password_hash TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS customer_password_reset_tokens (
+      token_hash TEXT PRIMARY KEY,
+      customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS customer_password_reset_customer_idx ON customer_password_reset_tokens(customer_id);
     CREATE TABLE IF NOT EXISTS admin_password_reset_tokens (
       token_hash TEXT PRIMARY KEY,
       consumed_at TIMESTAMPTZ
@@ -242,6 +259,63 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
   }
 });
 
+app.post('/api/customer/forgot-password', authLimiter, async (req, res) => {
+  if (!mailer || !process.env.SITE_ORIGIN) return res.status(503).json({ error: 'Customer email recovery is not configured yet. Please contact JJME support.' });
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  try {
+    const found = await pool.query('SELECT id,email FROM customers WHERE email=$1', [email]);
+    if (found.rowCount) {
+      const token = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      await pool.query('INSERT INTO customer_password_reset_tokens (token_hash,customer_id,expires_at) VALUES ($1,$2,NOW()+INTERVAL \'30 minutes\')', [tokenHash,found.rows[0].id]);
+      const link = process.env.SITE_ORIGIN.replace(/\\/$/,'') + '/reset-password.html?token=' + encodeURIComponent(token);
+      await mailer.sendMail({
+        from: process.env.SMTP_FROM,
+        to: found.rows[0].email,
+        subject: 'Reset your JJME customer password',
+        text: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\\nIf you did not request this, ignore this email.',
+        html: '<p>We received a request to reset your JJME password.</p><p><a href="' + link + '">Reset your password</a></p><p>This one-time link expires in 30 minutes. If you did not request it, ignore this email.</p>'
+      });
+    }
+    res.json({ message: 'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.' });
+  } catch (err) {
+    console.error('Customer password recovery request failed:', err.message);
+    res.status(500).json({ error: 'Could not send a recovery email. Please contact JJME support.' });
+  }
+});
+
+app.post('/api/customer/reset-password', authLimiter, async (req, res) => {
+  const token = String(req.body.token || '');
+  const newPassword = String(req.body.newPassword || '');
+  if (!/^[a-f0-9]{64}$/i.test(token) || newPassword.length < 12 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'Use a valid reset link and a password between 12 and 128 characters.' });
+  }
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query('SELECT token_hash,customer_id FROM customer_password_reset_tokens WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE', [tokenHash]);
+    if (!found.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'This reset link is invalid, expired or already used. Request a new one.' });
+    }
+    const hash = await bcrypt.hash(newPassword, 12);
+    const customerId = String(found.rows[0].customer_id);
+    await client.query('UPDATE customers SET password_hash=$1 WHERE id=$2', [hash,customerId]);
+    await client.query('UPDATE customer_password_reset_tokens SET consumed_at=NOW() WHERE token_hash=$1', [tokenHash]);
+    await client.query("DELETE FROM user_sessions WHERE sess->>'customerId'=$1", [customerId]);
+    await client.query('COMMIT');
+    res.json({ message: 'Your password has been reset. Sign in using your new password.' });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Customer password reset failed:', err.message);
+    res.status(500).json({ error: 'Could not reset your password. Please contact JJME support.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.post('/api/customer/login', authLimiter, async (req, res) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -261,17 +335,29 @@ app.post('/api/customer/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/customer/me', requireCustomer, async (req, res) => {
-  const result = await pool.query('SELECT id,full_name,email,phone FROM customers WHERE id=$1', [req.session.customerId]);
-  if (!result.rowCount) return res.status(401).json({ error: 'Customer account not found.' });
-  res.json({ customer: result.rows[0] });
+  try {
+    const result = await pool.query('SELECT id,full_name,email,phone FROM customers WHERE id=$1', [req.session.customerId]);
+    if (!result.rowCount) return res.status(401).json({ error: 'Customer account not found.' });
+    res.set('Cache-Control', 'no-store');
+    res.json({ customer: result.rows[0] });
+  } catch (err) {
+    console.error('Customer profile lookup failed:', err.message);
+    res.status(500).json({ error: 'Could not load your customer account.' });
+  }
 });
 app.post('/api/customer/logout', requireCustomer, (req, res) => {
   req.session.destroy(() => res.json({ message: 'Signed out.' }));
 });
 
 app.get('/api/customer/orders', requireCustomer, async (req, res) => {
-  const result = await pool.query('SELECT id,product_type,order_items,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
-  res.json({ orders: result.rows });
+  try {
+    const result = await pool.query('SELECT id,product_type,order_items,quantity,estimated_total,fulfilment,status,cash_status,created_at FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100', [req.session.customerId]);
+    res.set('Cache-Control', 'no-store');
+    res.json({ orders: result.rows });
+  } catch (err) {
+    console.error('Customer order listing failed:', err.message);
+    res.status(500).json({ error: 'Could not load your orders.' });
+  }
 });
 
 app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async (req,res)=>{
@@ -433,22 +519,61 @@ app.get('/api/admin/orders', requireAdmin, async (_req, res) => {
 });
 
 app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const status = String(req.body.status || '');
+  const cashStatus = String(req.body.cash_status || '');
+  if (!Number.isSafeInteger(id) || id < 1 || !['pending','confirmed','fulfilled','cancelled'].includes(status) || !['unpaid','paid'].includes(cashStatus)) {
+    return res.status(400).json({ error: 'Invalid order update.' });
+  }
+  const client = await pool.connect();
   try {
-    const id = Number(req.params.id);
-    const status = String(req.body.status || '');
-    const cashStatus = String(req.body.cash_status || '');
-    if (!Number.isSafeInteger(id) || id < 1 || !['pending','confirmed','fulfilled','cancelled'].includes(status) || !['unpaid','paid'].includes(cashStatus)) {
-      return res.status(400).json({ error: 'Invalid order update.' });
+    await client.query('BEGIN');
+    const found = await client.query('SELECT id,status,cash_status,product_type,order_items,quantity FROM orders WHERE id=$1 FOR UPDATE', [id]);
+    if (!found.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found.' });
     }
-    const result = await pool.query(
+    const order = found.rows[0];
+    const allowed = {
+      pending: ['pending','confirmed','cancelled'],
+      confirmed: ['confirmed','fulfilled','cancelled'],
+      fulfilled: ['fulfilled'],
+      cancelled: ['cancelled']
+    };
+    if (!allowed[order.status]?.includes(status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'That status change is not allowed. Orders must move forward; cancelled and fulfilled orders cannot be reopened.' });
+    }
+    if (order.status === 'cancelled' && cashStatus !== order.cash_status) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'A cancelled order is locked. Contact JJME if its cash record needs correction.' });
+    }
+    if (status === 'cancelled' && order.cash_status === 'paid') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'A paid order cannot be cancelled here. Resolve the cash record first.' });
+    }
+    if (status === 'cancelled' && order.status !== 'cancelled') {
+      let items = Array.isArray(order.order_items) ? order.order_items : [];
+      if (!items.length) items = [{ productType: order.product_type || 'solid', quantity: Number(order.quantity) }];
+      for (const item of items) {
+        const type = String(item.productType || '').toLowerCase(), quantity = Number(item.quantity);
+        if (!['solid','hollow'].includes(type) || !Number.isSafeInteger(quantity) || quantity < 1) throw new Error('Invalid saved order items; inventory was not changed.');
+        const restored = await client.query('UPDATE product_inventory SET stock_quantity=stock_quantity+$1,updated_at=NOW() WHERE product_type=$2 RETURNING product_type', [quantity,type]);
+        if (!restored.rowCount) throw new Error('Inventory record missing for ' + type + ' blocks.');
+      }
+    }
+    const updated = await client.query(
       'UPDATE orders SET status=$1,cash_status=$2,updated_at=NOW() WHERE id=$3 RETURNING id,status,cash_status',
       [status,cashStatus,id]
     );
-    if (!result.rowCount) return res.status(404).json({ error: 'Order not found.' });
-    res.json({ order: result.rows[0] });
+    await client.query('COMMIT');
+    res.json({ order: updated.rows[0], stockRestored: status === 'cancelled' && order.status !== 'cancelled' });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('Order update failed:', err.message);
-    res.status(500).json({ error: 'Could not update the order.' });
+    res.status(500).json({ error: 'Could not update the order. No partial inventory change was saved.' });
+  } finally {
+    client.release();
   }
 });
 
