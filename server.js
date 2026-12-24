@@ -269,7 +269,7 @@ app.post('/api/customer/forgot-password', authLimiter, async (req, res) => {
       const token = crypto.randomBytes(32).toString('hex');
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
       await pool.query('INSERT INTO customer_password_reset_tokens (token_hash,customer_id,expires_at) VALUES ($1,$2,NOW()+INTERVAL \'30 minutes\')', [tokenHash,found.rows[0].id]);
-      const link = process.env.SITE_ORIGIN.replace(/\/+$/,'') + '/reset-password.html?token=' + encodeURIComponent(token);
+      const link = String(process.env.SITE_ORIGIN || 'https://jjme.onrender.com').replace(/\/+$/,'') + '/reset-password.html?token=' + encodeURIComponent(token);
       await mailer.sendMail({
         from: process.env.SMTP_FROM,
         to: found.rows[0].email,
