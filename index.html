@@ -21,6 +21,69 @@
 <section class="section" id="faq"><div class="section-head"><div><h2>Help & frequently asked questions</h2><p>Useful information before you place an order.</p></div></div><div class="faq"><details><summary>How much does each block cost?</summary><p>Both solid and hollow blocks are listed at $1.50 each. Bulk pricing may be negotiated directly with JJME.</p></details><details><summary>Can I order solid and hollow blocks together?</summary><p>Yes. Add both product types to your cart and submit one combined order request.</p></details><details><summary>How do I pay?</summary><p>Cash only: cash on delivery or cash at an agreed collection point. JJME will confirm arrangements.</p></details><details><summary>Is my order automatically confirmed?</summary><p>No. Your order is a request. JJME must confirm availability, final price and delivery or collection arrangements.</p></details><details><summary>Are these photos of JJME's own stock?</summary><p>These are real product reference photos to help distinguish block types; they are not represented as photographs of JJME's current stock. Confirm product dimensions and availability before ordering.</p></details></div></section>
 </main><footer class="footer"><div class="wrap"><div class="footer-grid"><div><h3>JJME</h3><p>Concrete building blocks for projects built to last. Choose solid or hollow blocks, submit your order request and confirm arrangements with our team.</p></div><div><h3>Customer service</h3><div class="footer-links"><a href="contact.html">Contact us</a><a href="login.html">My account</a><a href="checkout.html">Shopping cart</a><a href="track.html">Track an order</a><a href="https://wa.me/211924200095">WhatsApp support</a></div></div><div><h3>About JJME</h3><div class="footer-links"><a href="about.html">About us</a><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms & conditions</a><a href="mailto:jjemcompanyltd@gmail.com">Email JJME</a></div></div></div><div class="copyright"><span>© 2026 JJME · CONCRETE BUILDING MATERIALS</span><span>Cash payments only · $1.50 per block</span></div></div></footer><a class="whatsapp" href="https://wa.me/211924200095" target="_blank" rel="noopener">WHATSAPP SUPPORT</a><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-(()=>{const KEY='jjme_cart_v1',SAVED='jjme_saved_v1',$=s=>document.querySelector(s),valid=n=>Number.isSafeInteger(+n)&&+n>0?Math.min(1000000,+n):0,read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))}catch{return fallback}},cart=read(KEY,{}),saved=new Set(read(SAVED,[]).filter(x=>['solid','hollow'].includes(x))),badge=$('#cartCount'),toast=$('#toast'),cards=[...document.querySelectorAll('.product-card')],search=$('#searchInput'),savedOnly=$('#savedOnly'),sort=$('#sortSelect');let filter='all',showSaved=false,timer;function sync(){badge.textContent=(valid(cart.solid)+valid(cart.hollow)).toLocaleString();localStorage.setItem(KEY,JSON.stringify({solid:valid(cart.solid),hollow:valid(cart.hollow)}));localStorage.setItem(SAVED,JSON.stringify([...saved]));document.querySelectorAll('[data-save]').forEach(b=>{const on=saved.has(b.dataset.save);b.classList.toggle('saved',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'♥ SAVED':'♡ SAVE'})}function notify(t){toast.textContent=t;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),1800)}document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.add;cart[k]=Math.min(1000000,valid(cart[k])+1);sync();const old=b.textContent;b.textContent='ADDED ✓';b.classList.add('added');notify((k==='solid'?'Solid':'Hollow')+' block added to your cart');setTimeout(()=>{b.textContent=old;b.classList.remove('added')},1000)}));function apply(){const q=(search.value||'').trim().toLowerCase();let shown=0;cards.forEach(c=>{const key=c.dataset.type,ok=(filter==='all'||key===filter)&&(!q||c.dataset.search.includes(q))&&(!showSaved||saved.has(key));c.hidden=!ok;if(ok)shown++});const empty=$('#noResults');if(!shown){if(!empty){const el=document.createElement('div');el.id='noResults';el.className='empty';el.textContent=showSaved?'You have no saved block types yet. Tap ♡ SAVE on a product to keep it here.':'No block types match your search. Try another search.';$('#productGrid').append(el)}else empty.textContent=showSaved?'You have no saved block types yet. Tap ♡ SAVE on a product to keep it here.':'No block types match your search. Try another search.'}else empty?.remove()}function setFilter(f){filter=f;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));apply()}document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.filter)));document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.save;saved.has(k)?saved.delete(k):saved.add(k);sync();apply();notify(saved.has(k)?'Saved to your list':'Removed from saved items')}));savedOnly.addEventListener('click',()=>{showSaved=!showSaved;savedOnly.classList.toggle('active',showSaved);savedOnly.setAttribute('aria-pressed',String(showSaved));savedOnly.textContent=showSaved?'♥ Showing saved':'♡ Saved items';apply()});sort.addEventListener('change',()=>{const grid=$('#productGrid'),ordered=[...cards];if(sort.value==='solid')ordered.sort((a,b)=>a.dataset.type==='solid'?-1:1);if(sort.value==='hollow')ordered.sort((a,b)=>a.dataset.type==='hollow'?-1:1);if(sort.value==='az')ordered.sort((a,b)=>a.querySelector('h3').textContent.localeCompare(b.querySelector('h3').textContent));if(sort.value==='za')ordered.sort((a,b)=>b.querySelector('h3').textContent.localeCompare(a.querySelector('h3').textContent));ordered.forEach(c=>grid.append(c));apply()});$('#searchForm').addEventListener('submit',e=>{e.preventDefault();$('#products').scrollIntoView({behavior:'smooth'});apply()});search.addEventListener('input',apply);function updateQuote(){const s=Math.max(0,Math.min(1000000,Math.floor(Number($('#bulkSolid').value)||0))),h=Math.max(0,Math.min(1000000,Math.floor(Number($('#bulkHollow').value)||0))),n=s+h;$('#bulkTotal').textContent='
+(()=> {
+ const KEY='jjme_cart_v1', SAVED='jjme_saved_v1';
+ const $=s=>document.querySelector(s);
+ const valid=n=>Number.isSafeInteger(+n)&&+n>0?Math.min(1000000,+n):0;
+ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))}catch{return fallback}};
+ const cart=read(KEY,{}), saved=new Set(read(SAVED,[]).filter(x=>['solid','hollow'].includes(x)));
+ const badge=$('#cartCount'), toast=$('#toast'), cards=[...document.querySelectorAll('.product-card')], search=$('#searchInput'), savedOnly=$('#savedOnly'), sort=$('#sortSelect');
+ let filter='all', showSaved=false, timer;
+ function sync(){
+  badge.textContent=(valid(cart.solid)+valid(cart.hollow)).toLocaleString();
+  localStorage.setItem(KEY,JSON.stringify({solid:valid(cart.solid),hollow:valid(cart.hollow)}));
+  localStorage.setItem(SAVED,JSON.stringify([...saved]));
+  document.querySelectorAll('[data-save]').forEach(b=>{
+   const on=saved.has(b.dataset.save);
+   b.classList.toggle('saved',on); b.setAttribute('aria-pressed',String(on)); b.textContent=on?'♥ SAVED':'♡ SAVE';
+  });
+ }
+ function notify(t){toast.textContent=t;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),1800)}
+ document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.add;cart[k]=Math.min(1000000,valid(cart[k])+1);sync();
+  const old=b.textContent;b.textContent='ADDED ✓';b.classList.add('added');
+  notify((k==='solid'?'Solid':'Hollow')+' block added to your cart');
+  setTimeout(()=>{b.textContent=old;b.classList.remove('added')},1000);
+ }));
+ function apply(){
+  const q=(search.value||'').trim().toLowerCase();let shown=0;
+  cards.forEach(c=>{const key=c.dataset.type,ok=(filter==='all'||key===filter)&&(!q||c.dataset.search.includes(q))&&(!showSaved||saved.has(key));c.hidden=!ok;if(ok)shown++});
+  let empty=$('#noResults');
+  if(!shown){
+   if(!empty){empty=document.createElement('div');empty.id='noResults';empty.className='empty';$('#productGrid').append(empty)}
+   empty.textContent=showSaved?'You have no saved block types yet. Tap ♡ SAVE on a product to keep it here.':'No block types match your search. Try another search.';
+  }else empty?.remove();
+ }
+ function setFilter(f){filter=f;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));apply()}
+ document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.filter)));
+ document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.save;saved.has(k)?saved.delete(k):saved.add(k);sync();apply();notify(saved.has(k)?'Saved to your list':'Removed from saved items');
+ }));
+ savedOnly.addEventListener('click',()=>{
+  showSaved=!showSaved;savedOnly.classList.toggle('active',showSaved);savedOnly.setAttribute('aria-pressed',String(showSaved));
+  savedOnly.textContent=showSaved?'♥ Showing saved':'♡ Saved items';apply();
+ });
+ sort.addEventListener('change',()=>{
+  const grid=$('#productGrid'),ordered=[...cards];
+  if(sort.value==='solid')ordered.sort((a,b)=>a.dataset.type==='solid'?-1:1);
+  if(sort.value==='hollow')ordered.sort((a,b)=>a.dataset.type==='hollow'?-1:1);
+  if(sort.value==='az')ordered.sort((a,b)=>a.querySelector('h3').textContent.localeCompare(b.querySelector('h3').textContent));
+  if(sort.value==='za')ordered.sort((a,b)=>b.querySelector('h3').textContent.localeCompare(a.querySelector('h3').textContent));
+  ordered.forEach(c=>grid.append(c));apply();
+ });
+ $('#searchForm').addEventListener('submit',e=>{e.preventDefault();$('#products').scrollIntoView({behavior:'smooth'});apply()});
+ search.addEventListener('input',apply);
+ function updateQuote(){
+  const s=Math.max(0,Math.min(1000000,Math.floor(Number($('#bulkSolid').value)||0)));
+  const h=Math.max(0,Math.min(1000000,Math.floor(Number($('#bulkHollow').value)||0)));
+  const n=s+h;
+  $('#bulkTotal').textContent='$'+(n*1.5).toFixed(2);
+  $('#bulkCount').textContent=n.toLocaleString()+' blocks';
+  const msg='Hello JJME, I would like a bulk quote for '+s+' solid blocks and '+h+' hollow blocks ('+n+' blocks total). Please confirm availability and any negotiated bulk pricing.';
+  $('#bulkQuoteLink').href='https://wa.me/211924200095?text='+encodeURIComponent(msg);
+ }
+ ['bulkSolid','bulkHollow'].forEach(id=>$('#'+id).addEventListener('input',updateQuote));
+ sync();apply();updateQuote();
+})();
 </script></body></html>+(n*1.5).toFixed(2);$('#bulkCount').textContent=n.toLocaleString()+' blocks';const msg='Hello JJME, I would like a bulk quote for '+s+' solid blocks and '+h+' hollow blocks ('+n+' blocks total). Please confirm availability and any negotiated bulk pricing.';$('#bulkQuoteLink').href='https://wa.me/211924200095?text='+encodeURIComponent(msg)}['bulkSolid','bulkHollow'].forEach(id=>$('#'+id).addEventListener('input',updateQuote));sync();apply();updateQuote()})();
 </script></body></html>
