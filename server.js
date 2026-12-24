@@ -49,27 +49,28 @@ const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHe
 const trackingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const adminEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
 
-const mailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM);
+const mailConfigured = Boolean(process.env.BREVO_API_KEY && process.env.BREVO_FROM_EMAIL);
 
 async function sendPasswordResetEmail({ to, link }) {
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
-      Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
-      'Content-Type': 'application/json'
+      'api-key': process.env.BREVO_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
     },
     body: JSON.stringify({
-      from: process.env.RESEND_FROM,
-      to: [to],
+      sender: { name: 'JJME', email: process.env.BREVO_FROM_EMAIL },
+      to: [{ email: to }],
       subject: 'Reset your JJME customer password',
-      text: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\\nIf you did not request this, ignore this email.',
-      html: '<p>We received a request to reset your JJME password.</p><p><a href="' + link + '">Reset your password</a></p><p>This one-time link expires in 30 minutes. If you did not request it, ignore this email.</p>'
+      textContent: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\\nIf you did not request this, ignore this email.',
+      htmlContent: '<p>We received a request to reset your JJME password.</p><p><a href="' + link + '">Reset your password</a></p><p>This one-time link expires in 30 minutes. If you did not request it, ignore this email.</p>'
     }),
     signal: AbortSignal.timeout(10000)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = result.message || result.name || ('HTTP ' + response.status);
+    const detail = result.message || result.code || ('HTTP ' + response.status);
     throw new Error('Email provider rejected the message: ' + detail);
   }
   return result;
