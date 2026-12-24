@@ -7,7 +7,6 @@ const PgSession = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -50,13 +49,31 @@ const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHe
 const trackingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const adminEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
 
-const mailConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_FROM);
-const mailer = mailConfigured ? nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT || 587),
-  secure: Number(process.env.SMTP_PORT || 587) === 465,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-}) : null;
+const mailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM);
+
+async function sendPasswordResetEmail({ to, link }) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: process.env.RESEND_FROM,
+      to: [to],
+      subject: 'Reset your JJME customer password',
+      text: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\\nIf you did not request this, ignore this email.',
+      html: '<p>We received a request to reset your JJME password.</p><p><a href="' + link + '">Reset your password</a></p><p>This one-time link expires in 30 minutes. If you did not request it, ignore this email.</p>'
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = result.message || result.name || ('HTTP ' + response.status);
+    throw new Error('Email provider rejected the message: ' + detail);
+  }
+  return result;
+}
 
 
 async function initDb() {
@@ -271,13 +288,7 @@ app.post('/api/customer/forgot-password', authLimiter, async (req, res) => {
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
       await pool.query('INSERT INTO customer_password_reset_tokens (token_hash,customer_id,expires_at) VALUES ($1,$2,NOW()+INTERVAL \'30 minutes\')', [tokenHash,found.rows[0].id]);
       const link = String(process.env.SITE_ORIGIN || 'https://jjme.onrender.com').replace(/\/+$/,'') + '/reset-password.html?token=' + encodeURIComponent(token);
-      await mailer.sendMail({
-        from: process.env.SMTP_FROM,
-        to: found.rows[0].email,
-        subject: 'Reset your JJME customer password',
-        text: 'Use this one-time link within 30 minutes to reset your JJME password: ' + link + '\nIf you did not request this, ignore this email.',
-        html: '<p>We received a request to reset your JJME password.</p><p><a href="' + link + '">Reset your password</a></p><p>This one-time link expires in 30 minutes. If you did not request it, ignore this email.</p>'
-      });
+      await sendPasswordResetEmail({ to: found.rows[0].email, link });
     }
     res.json({ message: 'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.' });
   } catch (err) {
