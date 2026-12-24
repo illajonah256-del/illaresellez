@@ -6,6 +6,17 @@ body{background:#f7f6f2!important;color:#242a25!important}
 h1,h2,h3{font-family:Georgia,serif!important;font-weight:500!important}
 .btn{background:#263d31!important;border-radius:2px!important}
 
+
+/* JJME marketplace visual system */
+:root{--jjme-orange:#f68b1e;--jjme-ink:#292929;--jjme-paper:#f5f5f5;--jjme-line:#e8e8e8}
+body{font-family:"DM Sans",Arial,sans-serif!important;background:var(--jjme-paper)!important;color:var(--jjme-ink)!important}
+.top,.topbar,.header{background:var(--jjme-orange)!important;color:#fff!important}
+.brand,.top .brand,.top a{color:#fff!important}
+button,.btn,.button{border-radius:3px}
+button[type=submit],.btn,.button{background:var(--jjme-orange)!important;color:#fff!important;border-color:var(--jjme-orange)!important}
+main,.panel,.card,.content{border-radius:4px!important;box-shadow:0 2px 8px #0000000b}
+a{transition:color .15s}
+@media(max-width:640px){main,.wrap{width:auto!important;margin-left:12px!important;margin-right:12px!important;padding-left:14px!important;padding-right:14px!important}}
 </style></head><body><header class="top"><a href="index.html">JJME</a><span>MY ACCOUNT</span></header><main class="wrap"><section class="panel"><h1>My account</h1><p id="welcome" class="muted">Loading account…</p><button id="logout" class="btn">SIGN OUT</button></section><section class="panel"><h2>My orders</h2><p class="muted">Only orders placed while signed in appear here. Guest orders are not linked to an account.</p><div id="orders">Loading…</div></section><p><a href="checkout.html">Place an order</a> · <a href="index.html">Home</a></p></main><script>
 const API='https://jjme-api-yfvr.onrender.com';
 async function api(path,opts={}){const r=await fetch(API+path,{credentials:'include',headers:{'Content-Type':'application/json'},...opts});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
