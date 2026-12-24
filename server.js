@@ -150,8 +150,9 @@ app.get('/api/products', async (_req, res) => {
 });
 
 app.post('/api/orders', orderLimiter, requireCustomer, async (req, res) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const customerResult = await pool.query('SELECT full_name,email,phone FROM customers WHERE id=$1', [req.session.customerId]);
     if (!customerResult.rowCount) return res.status(401).json({ error: 'Please sign in again to place your order.' });
     const customer = customerResult.rows[0];
@@ -203,7 +204,7 @@ app.post('/api/orders', orderLimiter, requireCustomer, async (req, res) => {
     }
     console.error('Order save failed:',err.message);
     res.status(500).json({ error: 'We could not save your order. Please try again or contact JJME by WhatsApp.' });
-  } finally { client.release(); }
+  } finally { if (client) client.release(); }
 });
 
 app.post('/api/orders/track', trackingLimiter, async (req, res) => {
@@ -292,8 +293,9 @@ app.post('/api/customer/reset-password', authLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Use a valid reset link and a password between 12 and 128 characters.' });
   }
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     const found = await client.query('SELECT token_hash,customer_id FROM customer_password_reset_tokens WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE', [tokenHash]);
     if (!found.rowCount) {
@@ -312,7 +314,7 @@ app.post('/api/customer/reset-password', authLimiter, async (req, res) => {
     console.error('Customer password reset failed:', err.message);
     res.status(500).json({ error: 'Could not reset your password. Please contact JJME support.' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -362,8 +364,9 @@ app.get('/api/customer/orders', requireCustomer, async (req, res) => {
 
 app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async (req,res)=>{
  const id=Number(req.params.id); if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'Invalid order number.'});
- const client=await pool.connect();
+ let client;
  try{
+  client=await pool.connect();
   await client.query('BEGIN');
   const found=await client.query('SELECT id,status,cash_status,product_type,order_items,quantity FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE',[id,req.session.customerId]);
   if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'That order was not found in your account.'});}
@@ -374,7 +377,7 @@ app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async
   if(!updated.rowCount)throw new Error('Order status changed. Refresh your account and try again.');
   await client.query('COMMIT');res.json({message:'Your pending order has been cancelled.',order:updated.rows[0]});
  }catch(err){await client.query('ROLLBACK').catch(()=>{});console.error('Customer order cancellation failed:',err.message);res.status(500).json({error:'Could not cancel this order. Please contact JJME.'});}
- finally{client.release();}
+ finally{if(client)client.release();}
 });
 
 app.get('/api/admin/setup-status', async (_req, res) => {
@@ -481,8 +484,9 @@ app.get('/api/admin/me', requireAdmin, (_req, res) => res.json({ email: adminEma
 app.post('/api/admin/logout', requireAdmin, (req, res) => req.session.destroy(() => res.json({ message: 'Signed out.' })));
 
 app.get('/api/admin/backup', requireAdmin, async (_req, res) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN READ ONLY');
     const [customers,admins,orders,inventory] = await Promise.all([
       client.query('SELECT id,full_name,email,phone,password_hash,created_at FROM customers ORDER BY id'),
@@ -498,7 +502,7 @@ app.get('/api/admin/backup', requireAdmin, async (_req, res) => {
     await client.query('ROLLBACK').catch(() => {});
     console.error('JJME backup export failed:', err.message);
     res.status(500).json({error:'Could not create the database backup.'});
-  } finally { client.release(); }
+  } finally { if (client) client.release(); }
 });
 
 app.get('/api/admin/inventory', requireAdmin, async (_req, res) => {
@@ -546,8 +550,9 @@ app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
   if (!Number.isSafeInteger(id) || id < 1 || !['pending','confirmed','fulfilled','cancelled'].includes(status) || !['unpaid','paid'].includes(cashStatus)) {
     return res.status(400).json({ error: 'Invalid order update.' });
   }
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     const found = await client.query('SELECT id,status,cash_status,product_type,order_items,quantity FROM orders WHERE id=$1 FOR UPDATE', [id]);
     if (!found.rowCount) {
@@ -594,7 +599,7 @@ app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
     console.error('Order update failed:', err.message);
     res.status(500).json({ error: 'Could not update the order. No partial inventory change was saved.' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
