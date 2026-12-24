@@ -196,7 +196,7 @@ app.post('/api/orders', orderLimiter, requireCustomer, async (req, res) => {
     await client.query('COMMIT');
     res.status(201).json({ message: 'Order request saved. JJME must confirm it with you.', order: result.rows[0] });
   } catch(err) {
-    await client.query('ROLLBACK').catch(()=>{});
+    if (client) await client.query('ROLLBACK').catch(()=>{});
     if (err.message.includes('whole quantity')) return res.status(400).json({ error: err.message });
     if (err.message.startsWith('INSUFFICIENT_STOCK:')) {
       const [,type,available] = err.message.split(':');
@@ -255,7 +255,6 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
     });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
-    if (err.code === '23505') return res.status(409).json({ error: 'An account already exists for that email. Please sign in instead.' });
     console.error('Customer signup failed:', err.message);
     res.status(500).json({ error: 'Could not create your account.' });
   }
@@ -311,7 +310,7 @@ app.post('/api/customer/reset-password', authLimiter, async (req, res) => {
     await client.query('COMMIT');
     res.json({ message: 'Your password has been reset. Sign in using your new password.' });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Customer password reset failed:', err.message);
     res.status(500).json({ error: 'Could not reset your password. Please contact JJME support.' });
   } finally {
@@ -377,7 +376,7 @@ app.post('/api/customer/orders/:id/cancel', requireCustomer, orderLimiter, async
   const updated=await client.query("UPDATE orders SET status='cancelled',updated_at=NOW() WHERE id=$1 AND customer_id=$2 AND status='pending' RETURNING id,status,updated_at",[id,req.session.customerId]);
   if(!updated.rowCount)throw new Error('Order status changed. Refresh your account and try again.');
   await client.query('COMMIT');res.json({message:'Your pending order has been cancelled.',order:updated.rows[0]});
- }catch(err){await client.query('ROLLBACK').catch(()=>{});console.error('Customer order cancellation failed:',err.message);res.status(500).json({error:'Could not cancel this order. Please contact JJME.'});}
+ }catch(err){if(client)await client.query('ROLLBACK').catch(()=>{});console.error('Customer order cancellation failed:',err.message);if(!res.headersSent)res.status(500).json({error:'Could not cancel this order. Please contact JJME.'});}
  finally{if(client)client.release();}
 });
 
@@ -439,8 +438,9 @@ app.post('/api/admin/reset-password', authLimiter, async (req, res) => {
     return res.status(403).json({ error: 'Password reset is not available or the reset token is invalid.' });
   }
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     const tokenRow = await client.query('SELECT token_hash FROM admin_password_reset_tokens WHERE token_hash=$1 AND consumed_at IS NULL FOR UPDATE', [tokenHash]);
     if (!tokenRow.rowCount || !safeEqual(token, process.env.ADMIN_PASSWORD_RESET_TOKEN)) {
@@ -453,11 +453,11 @@ app.post('/api/admin/reset-password', authLimiter, async (req, res) => {
     await client.query('COMMIT');
     res.json({ message: 'Management password reset successfully. Sign in with your new password.' });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Admin password reset failed:', err.message);
     res.status(500).json({ error: 'Could not reset the management password.' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -500,7 +500,7 @@ app.get('/api/admin/backup', requireAdmin, async (_req, res) => {
     res.set('Content-Disposition', 'attachment; filename="jjme-backup-' + new Date().toISOString().slice(0,10) + '.json"');
     res.json({format:'jjme-backup-v1',createdAt:new Date().toISOString(),warning:'Contains password hashes and customer personal data. Store securely.',data:{customers:customers.rows,admins:admins.rows,orders:orders.rows,inventory:inventory.rows}});
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('JJME backup export failed:', err.message);
     res.status(500).json({error:'Could not create the database backup.'});
   } finally { if (client) client.release(); }
@@ -596,7 +596,7 @@ app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
     await client.query('COMMIT');
     res.json({ order: updated.rows[0], stockRestored: status === 'cancelled' && order.status !== 'cancelled' });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Order update failed:', err.message);
     res.status(500).json({ error: 'Could not update the order. No partial inventory change was saved.' });
   } finally {
