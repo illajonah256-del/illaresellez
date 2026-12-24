@@ -69,6 +69,13 @@ async function initDb() {
       token_hash TEXT PRIMARY KEY,
       consumed_at TIMESTAMPTZ
     );
+    CREATE TABLE IF NOT EXISTS product_inventory (
+      product_type TEXT PRIMARY KEY CHECK (product_type IN ('solid','hollow')),
+      stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO product_inventory (product_type, stock_quantity) VALUES ('solid',0),('hollow',0)
+      ON CONFLICT (product_type) DO NOTHING;
     CREATE TABLE IF NOT EXISTS orders (
       id BIGSERIAL PRIMARY KEY,
       customer_name TEXT NOT NULL,
@@ -114,12 +121,26 @@ app.get('/healthz', async (_req, res) => {
   catch { res.status(503).json({ ok: false }); }
 });
 
-app.post('/api/orders', orderLimiter, async (req, res) => {
+app.get('/api/products', async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT product_type, stock_quantity, updated_at FROM product_inventory ORDER BY product_type');
+    res.set('Cache-Control', 'no-store');
+    res.json({ products: result.rows });
+  } catch (err) {
+    console.error('Product inventory lookup failed:', err.message);
+    res.status(500).json({ error: 'Product availability is temporarily unavailable.' });
+  }
+});
+
+app.post('/api/orders', orderLimiter, requireCustomer, async (req, res) => {
   const client = await pool.connect();
   try {
-    const name = String(req.body.name || '').trim().slice(0, 120);
-    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
-    const phone = String(req.body.phone || '').trim().slice(0, 50);
+    const customerResult = await pool.query('SELECT full_name,email,phone FROM customers WHERE id=$1', [req.session.customerId]);
+    if (!customerResult.rowCount) return res.status(401).json({ error: 'Please sign in again to place your order.' });
+    const customer = customerResult.rows[0];
+    const name = customer.full_name;
+    const email = customer.email;
+    const phone = String(req.body.phone || customer.phone || '').trim().slice(0, 50);
     const fulfilment = String(req.body.fulfilment || '');
     const address = String(req.body.address || '').trim().slice(0, 500);
     const notes = String(req.body.notes || '').trim().slice(0, 2000);
@@ -137,6 +158,17 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     const total = cleanItems.reduce((sum,item)=>sum+item.lineTotal,0).toFixed(2);
     if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !phone || quantity > 1000000 || !['Cash on delivery','Cash at agreed collection'].includes(fulfilment)) return res.status(400).json({ error: 'Please check your name, email, phone, quantities and cash fulfilment option.' });
     await client.query('BEGIN');
+    for (const item of cleanItems) {
+      const stock = await client.query(
+        'UPDATE product_inventory SET stock_quantity=stock_quantity-$1,updated_at=NOW() WHERE product_type=$2 AND stock_quantity >= $1 RETURNING stock_quantity',
+        [item.quantity,item.productType]
+      );
+      if (!stock.rowCount) {
+        const current = await client.query('SELECT stock_quantity FROM product_inventory WHERE product_type=$1', [item.productType]);
+        const available = current.rowCount ? Number(current.rows[0].stock_quantity) : 0;
+        throw new Error('INSUFFICIENT_STOCK:' + item.productType + ':' + available);
+      }
+    }
     const result = await client.query(
       `INSERT INTO orders (customer_id,customer_name,customer_email,customer_phone,product_type,order_items,quantity,estimated_total,fulfilment,address,notes)
        VALUES ($1,$2,$3,$4,'solid',$5::jsonb,$6,$7,$8,$9,$10)
@@ -148,6 +180,10 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
   } catch(err) {
     await client.query('ROLLBACK').catch(()=>{});
     if (err.message.includes('whole quantity')) return res.status(400).json({ error: err.message });
+    if (err.message.startsWith('INSUFFICIENT_STOCK:')) {
+      const [,type,available] = err.message.split(':');
+      return res.status(409).json({ error: 'Only ' + available + ' ' + type + ' blocks are currently in stock. Update your cart and try again.' });
+    }
     console.error('Order save failed:',err.message);
     res.status(500).json({ error: 'We could not save your order. Please try again or contact JJME by WhatsApp.' });
   } finally { client.release(); }
@@ -340,6 +376,34 @@ app.post('/api/admin/change-password', authLimiter, requireAdmin, async (req, re
 
 app.get('/api/admin/me', requireAdmin, (_req, res) => res.json({ email: adminEmail }));
 app.post('/api/admin/logout', requireAdmin, (req, res) => req.session.destroy(() => res.json({ message: 'Signed out.' })));
+
+app.get('/api/admin/inventory', requireAdmin, async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT product_type,stock_quantity,updated_at FROM product_inventory ORDER BY product_type');
+    res.json({ products: result.rows });
+  } catch (err) {
+    console.error('Inventory admin lookup failed:', err.message);
+    res.status(500).json({ error: 'Could not load inventory.' });
+  }
+});
+
+app.patch('/api/admin/inventory/:type', requireAdmin, async (req, res) => {
+  const type = String(req.params.type || '').toLowerCase();
+  const quantity = Number(req.body.stock_quantity);
+  if (!['solid','hollow'].includes(type) || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > 10000000) {
+    return res.status(400).json({ error: 'Enter a whole stock quantity from 0 to 10,000,000.' });
+  }
+  try {
+    const result = await pool.query(
+      'INSERT INTO product_inventory (product_type,stock_quantity,updated_at) VALUES ($1,$2,NOW()) ON CONFLICT (product_type) DO UPDATE SET stock_quantity=EXCLUDED.stock_quantity,updated_at=NOW() RETURNING product_type,stock_quantity,updated_at',
+      [type,quantity]
+    );
+    res.json({ product: result.rows[0] });
+  } catch (err) {
+    console.error('Inventory update failed:', err.message);
+    res.status(500).json({ error: 'Could not update stock.' });
+  }
+});
 
 app.get('/api/admin/orders', requireAdmin, async (_req, res) => {
   try {
