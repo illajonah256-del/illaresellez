@@ -83,18 +83,18 @@ class MainActivity : Activity() {
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                    progress.visibility = View.VISIBLE
-                    status.visibility = View.GONE
+                    this@MainActivity.progress.visibility = View.VISIBLE
+                    this@MainActivity.status.visibility = View.GONE
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    progress.visibility = View.GONE
-                    status.visibility = View.GONE
+                    this@MainActivity.progress.visibility = View.GONE
+                    this@MainActivity.status.visibility = View.GONE
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     if (request.isForMainFrame) {
-                        progress.visibility = View.GONE
+                        this@MainActivity.progress.visibility = View.GONE
                         showProblem("Connection problem. Check your internet, then tap Reload.")
                     }
                 }
@@ -122,11 +122,11 @@ class MainActivity : Activity() {
     }
 
     private fun showProblem(message: String) {
-        progress.visibility = View.GONE
+        this@MainActivity.progress.visibility = View.GONE
         status.text = message
-        status.visibility = View.VISIBLE
+        this@MainActivity.status.visibility = View.VISIBLE
         status.setOnClickListener {
-            status.visibility = View.GONE
+            this@MainActivity.status.visibility = View.GONE
             try {
                 if (this::webView.isInitialized) webView.reload()
                 else createAndLoadWebView(null)
