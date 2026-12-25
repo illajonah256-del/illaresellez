@@ -20,7 +20,7 @@ import android.net.Uri
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
+    private lateinit var loadingBar: ProgressBar
     private lateinit var status: TextView
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -33,7 +33,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
         }
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        loadingBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             visibility = View.VISIBLE
         }
@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             setPadding(20, 16, 20, 16)
             visibility = View.GONE
         }
-        root.addView(progress, LinearLayout.LayoutParams(-1, 6))
+        root.addView(loadingBar, LinearLayout.LayoutParams(-1, 6))
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
 
@@ -83,18 +83,18 @@ class MainActivity : Activity() {
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                    this@MainActivity.progress.visibility = View.VISIBLE
+                    this@MainActivity.loadingBar.visibility = View.VISIBLE
                     this@MainActivity.status.visibility = View.GONE
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    this@MainActivity.progress.visibility = View.GONE
+                    this@MainActivity.loadingBar.visibility = View.GONE
                     this@MainActivity.status.visibility = View.GONE
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     if (request.isForMainFrame) {
-                        this@MainActivity.progress.visibility = View.GONE
+                        this@MainActivity.loadingBar.visibility = View.GONE
                         showProblem("Connection problem. Check your internet, then tap Reload.")
                     }
                 }
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
     }
 
     private fun showProblem(message: String) {
-        this@MainActivity.progress.visibility = View.GONE
+        this@MainActivity.loadingBar.visibility = View.GONE
         status.text = message
         this@MainActivity.status.visibility = View.VISIBLE
         status.setOnClickListener {
