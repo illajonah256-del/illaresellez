@@ -1,4 +1,4 @@
-name: JJME deploy
+name: JJME validation (Render auto-deploy)
 
 on:
   push:
@@ -32,27 +32,3 @@ jobs:
 
       - name: Check dependency security
         run: npm audit --audit-level=high
-
-      - name: Verify Render deploy hooks are configured
-        env:
-          JJME_STATIC_DEPLOY_HOOK: ${{ secrets.JJME_STATIC_DEPLOY_HOOK }}
-          JJME_API_DEPLOY_HOOK: ${{ secrets.JJME_API_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$JJME_STATIC_DEPLOY_HOOK" ] || [ -z "$JJME_API_DEPLOY_HOOK" ]; then
-            echo "::error::Add JJME_STATIC_DEPLOY_HOOK and JJME_API_DEPLOY_HOOK in GitHub Actions secrets. Create each hook in the corresponding Render service Settings page."
-            exit 1
-          fi
-
-      - name: Deploy JJME storefront
-        env:
-          DEPLOY_HOOK: ${{ secrets.JJME_STATIC_DEPLOY_HOOK }}
-        run: |
-          code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --fail --request POST "$DEPLOY_HOOK")
-          echo "Storefront deploy hook accepted (HTTP $code)."
-
-      - name: Deploy JJME API
-        env:
-          DEPLOY_HOOK: ${{ secrets.JJME_API_DEPLOY_HOOK }}
-        run: |
-          code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --fail --request POST "$DEPLOY_HOOK")
-          echo "API deploy hook accepted (HTTP $code)."
