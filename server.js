@@ -279,7 +279,7 @@ app.post('/api/customer/signup', authLimiter, async (req, res) => {
 });
 
 app.post('/api/customer/forgot-password', authLimiter, async (req, res) => {
-  if (!mailer) return res.status(503).json({ error: 'Customer email recovery is not configured yet. Please contact JJME support.' });
+  if (!mailConfigured) return res.status(503).json({ error: 'Customer email recovery is not configured yet. Please contact JJME support.' });
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   try {
